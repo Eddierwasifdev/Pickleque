@@ -22,6 +22,7 @@ const playerReturn = v.object({
   gamesPlayed: v.number(),
   queued: v.boolean(),
   queuePosition: v.number(),
+  removedAt: v.optional(v.number()),
 });
 
 const sessionReturn = v.object({
@@ -36,6 +37,7 @@ const sessionReturn = v.object({
   gameLimit: v.union(v.number(), v.null()),
   status: v.union(v.literal("active"), v.literal("ended")),
   createdAt: v.number(),
+  endedAt: v.optional(v.number()),
 });
 
 const matchReturn = v.object({
@@ -153,6 +155,7 @@ export const getRecentPlayers = query({
       players.sort((a, b) => a.queuePosition - b.queuePosition);
 
       for (const player of players) {
+        if (player.removedAt !== undefined) continue;
         const normalizedName = player.name.trim().toLocaleLowerCase();
         const isHost = player.guestKey === args.ownerKey;
         if (!normalizedName || seenNames.has(normalizedName) || (isHost && includedHost)) continue;
@@ -164,6 +167,36 @@ export const getRecentPlayers = query({
     }
 
     return recentPlayers;
+  },
+});
+
+export const getSessionHistory = query({
+  args: { ownerKey: v.string() },
+  returns: v.array(
+    v.object({
+      sessionId: v.id("sessions"),
+      name: v.string(),
+      format: v.union(v.literal("singles"), v.literal("doubles")),
+      courtCount: v.number(),
+      status: v.union(v.literal("active"), v.literal("ended")),
+      activityAt: v.number(),
+    }),
+  ),
+  handler: async (ctx, args) => {
+    const sessions = await ctx.db
+      .query("sessions")
+      .withIndex("by_ownerKey", (q) => q.eq("ownerKey", args.ownerKey))
+      .order("desc")
+      .take(20);
+
+    return sessions.map((session) => ({
+      sessionId: session._id,
+      name: session.name,
+      format: session.format,
+      courtCount: session.courtCount,
+      status: session.status,
+      activityAt: session.endedAt ?? session.createdAt,
+    }));
   },
 });
 
@@ -192,7 +225,9 @@ export const getSession = query({
     const { ownerKey: _ownerKey, ...publicSession } = session;
     return {
       session: publicSession,
-      players: players.sort((a, b) => a.queuePosition - b.queuePosition),
+      players: players
+        .filter((player) => player.removedAt === undefined)
+        .sort((a, b) => a.queuePosition - b.queuePosition),
       matches,
     };
   },
@@ -209,6 +244,7 @@ export const addPlayer = mutation({
   handler: async (ctx, args) => {
     const session = await ctx.db.get("sessions", args.sessionId);
     if (!session || session.ownerKey !== args.ownerKey) throw new Error("Only the host can add players.");
+    if (session.status !== "active") throw new Error("This session has ended.");
     const players = await ctx.db
       .query("players")
       .withIndex("by_sessionId", (q) => q.eq("sessionId", args.sessionId))
@@ -230,11 +266,56 @@ export const addPlayer = mutation({
   },
 });
 
-export const updateCourtCount = mutation({
+export const updatePlayerTier = mutation({
+  args: {
+    playerId: v.id("players"),
+    ownerKey: v.string(),
+    tier: tierValidator,
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const player = await ctx.db.get("players", args.playerId);
+    if (!player || player.removedAt !== undefined) throw new Error("That player is no longer in this session.");
+    const session = await ctx.db.get("sessions", player.sessionId);
+    if (!session || session.ownerKey !== args.ownerKey) throw new Error("Only the host can edit players.");
+    if (session.status !== "active") throw new Error("This session has ended.");
+    await ctx.db.patch(player._id, { tier: args.tier });
+    return null;
+  },
+});
+
+export const removePlayer = mutation({
+  args: {
+    playerId: v.id("players"),
+    ownerKey: v.string(),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const player = await ctx.db.get("players", args.playerId);
+    if (!player || player.removedAt !== undefined) throw new Error("That player is no longer in this session.");
+    const session = await ctx.db.get("sessions", player.sessionId);
+    if (!session || session.ownerKey !== args.ownerKey) throw new Error("Only the host can delete players.");
+    if (session.status !== "active") throw new Error("This session has ended.");
+
+    const playingMatches = await ctx.db
+      .query("matches")
+      .withIndex("by_sessionId_and_status", (q) =>
+        q.eq("sessionId", player.sessionId).eq("status", "playing"),
+      )
+      .take(session.courtCount);
+    if (playingMatches.some((match) => match.teamA.includes(player._id) || match.teamB.includes(player._id))) {
+      throw new Error("Finish this player's active match before deleting them.");
+    }
+
+    await ctx.db.patch(player._id, { queued: false, removedAt: Date.now() });
+    return null;
+  },
+});
+
+export const addCourt = mutation({
   args: {
     sessionId: v.id("sessions"),
     ownerKey: v.string(),
-    courtCount: v.number(),
   },
   returns: v.number(),
   handler: async (ctx, args) => {
@@ -242,25 +323,48 @@ export const updateCourtCount = mutation({
     if (!session || session.ownerKey !== args.ownerKey) {
       throw new Error("Only the host can change the number of courts.");
     }
+    if (session.status !== "active") throw new Error("This session has ended.");
+    if (session.courtCount >= 12) throw new Error("A session supports up to 12 courts.");
+    const courtCount = session.courtCount + 1;
+    await ctx.db.patch(session._id, { courtCount });
+    return courtCount;
+  },
+});
 
-    const courtCount = Math.floor(args.courtCount);
-    if (!Number.isFinite(args.courtCount) || courtCount !== args.courtCount || courtCount < 1 || courtCount > 12) {
-      throw new Error("Choose between 1 and 12 courts.");
+export const removeCourt = mutation({
+  args: {
+    sessionId: v.id("sessions"),
+    ownerKey: v.string(),
+    courtNumber: v.number(),
+  },
+  returns: v.number(),
+  handler: async (ctx, args) => {
+    const session = await ctx.db.get("sessions", args.sessionId);
+    if (!session || session.ownerKey !== args.ownerKey) {
+      throw new Error("Only the host can change the number of courts.");
+    }
+    if (session.status !== "active") throw new Error("This session has ended.");
+    if (session.courtCount <= 1) throw new Error("A session needs at least one court.");
+    if (!Number.isInteger(args.courtNumber) || args.courtNumber < 1 || args.courtNumber > session.courtCount) {
+      throw new Error("That court does not exist.");
     }
 
-    if (courtCount < session.courtCount) {
-      const playingMatches = await ctx.db
-        .query("matches")
-        .withIndex("by_sessionId_and_status", (q) =>
-          q.eq("sessionId", args.sessionId).eq("status", "playing"),
-        )
-        .take(12);
-      const blockedCourt = playingMatches.find((match) => match.courtNumber > courtCount);
-      if (blockedCourt) {
-        throw new Error(`Finish the match on Court ${blockedCourt.courtNumber} before removing it.`);
+    const playingMatches = await ctx.db
+      .query("matches")
+      .withIndex("by_sessionId_and_status", (q) =>
+        q.eq("sessionId", args.sessionId).eq("status", "playing"),
+      )
+      .take(12);
+    if (playingMatches.some((match) => match.courtNumber === args.courtNumber)) {
+      throw new Error(`Finish the match on Court ${args.courtNumber} before removing it.`);
+    }
+    for (const match of playingMatches) {
+      if (match.courtNumber > args.courtNumber) {
+        await ctx.db.patch(match._id, { courtNumber: match.courtNumber - 1 });
       }
     }
 
+    const courtCount = session.courtCount - 1;
     await ctx.db.patch(session._id, { courtCount });
     return courtCount;
   },
@@ -276,6 +380,7 @@ export const startNextMatch = mutation({
   handler: async (ctx, args) => {
     const session = await ctx.db.get("sessions", args.sessionId);
     if (!session || session.ownerKey !== args.ownerKey) throw new Error("Only the host can start matches.");
+    if (session.status !== "active") throw new Error("This session has ended.");
     if (args.courtNumber < 1 || args.courtNumber > session.courtCount) throw new Error("Invalid court.");
     const playing = await ctx.db
       .query("matches")
@@ -293,7 +398,7 @@ export const startNextMatch = mutation({
       .withIndex("by_sessionId", (q) => q.eq("sessionId", args.sessionId))
       .take(100);
     const nextPlayers = players
-      .filter((player) => player.queued && (session.gameLimit === null || player.gamesPlayed < session.gameLimit))
+      .filter((player) => player.removedAt === undefined && player.queued && (session.gameLimit === null || player.gamesPlayed < session.gameLimit))
       .sort((a, b) => a.queuePosition - b.queuePosition)
       .slice(0, playersNeeded);
     if (nextPlayers.length < playersNeeded) {
@@ -313,6 +418,30 @@ export const startNextMatch = mutation({
       startedAt: Date.now(),
       completedAt: null,
     });
+  },
+});
+
+export const endSession = mutation({
+  args: {
+    sessionId: v.id("sessions"),
+    ownerKey: v.string(),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const session = await ctx.db.get("sessions", args.sessionId);
+    if (!session || session.ownerKey !== args.ownerKey) throw new Error("Only the host can end this session.");
+    if (session.status === "ended") return null;
+
+    const playingMatches = await ctx.db
+      .query("matches")
+      .withIndex("by_sessionId_and_status", (q) =>
+        q.eq("sessionId", args.sessionId).eq("status", "playing"),
+      )
+      .take(session.courtCount);
+    if (playingMatches.length > 0) throw new Error("Finish every active match before ending the session.");
+
+    await ctx.db.patch(session._id, { status: "ended", endedAt: Date.now() });
+    return null;
   },
 });
 

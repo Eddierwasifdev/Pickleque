@@ -22,7 +22,10 @@ type LiveCourtCardProps = {
   players: CourtPlayer[]
   onStart: () => void
   onFinish: () => void
+  onRemove: () => void
   busy: boolean
+  removing: boolean
+  canRemove: boolean
 }
 
 const tiers: Tier[] = ['Novice', 'Beginner', 'Intermediate', 'Advanced', 'Final Boss']
@@ -35,15 +38,15 @@ const movementPaths = [
   { x: [0, -7, 4, 8, 0], y: [0, 4, 1, -5, 0], rotate: [0, -1, 2, -1, 0] },
 ]
 
-function CourtIcon({ name }: { name: 'arrow' | 'plus' }) {
+function CourtIcon({ name }: { name: 'arrow' | 'plus' | 'trash' }) {
   return (
     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {name === 'arrow' ? <><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></> : <><path d="M12 5v14" /><path d="M5 12h14" /></>}
+      {name === 'arrow' ? <><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></> : name === 'trash' ? <><path d="M4 7h16" /><path d="M9 7V4h6v3" /><path d="m7 7 1 13h8l1-13" /></> : <><path d="M12 5v14" /><path d="M5 12h14" /></>}
     </svg>
   )
 }
 
-export function LiveCourtCard({ courtNumber, match, players, onStart, onFinish, busy }: LiveCourtCardProps) {
+export function LiveCourtCard({ courtNumber, match, players, onStart, onFinish, onRemove, busy, removing, canRemove }: LiveCourtCardProps) {
   const reduceMotion = useReducedMotion()
   const participants = match
     ? [...match.teamA, ...match.teamB]
@@ -67,13 +70,15 @@ export function LiveCourtCard({ courtNumber, match, players, onStart, onFinish, 
       <div className="court-card-head">
         <div>
           <span className="court-number">COURT {courtNumber}</span>
-          {match && <span className="live-pill"><i /> LIVE</span>}
         </div>
-        {match && <button className="finish-link" onClick={onFinish}>Finish match <CourtIcon name="arrow" /></button>}
+        <div className="court-card-actions">
+          {match && <button className="finish-link" onClick={onFinish}>Finish match <CourtIcon name="arrow" /></button>}
+          <button className="remove-court-button" onClick={onRemove} disabled={!canRemove || removing} aria-label={`Remove Court ${courtNumber}`} title={match ? 'Finish this match before removing the court' : canRemove ? `Remove Court ${courtNumber}` : 'A session needs at least one court'}><CourtIcon name="trash" /></button>
+        </div>
       </div>
 
       {match ? <>
-        <div className="court live-court">
+        <div className="court live-court live-court-trigger" role="button" tabIndex={0} onClick={onFinish} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onFinish() } }} aria-label={`Finish match on Court ${courtNumber}`} title="Finish this match">
           <div className="court-lines"><span className="net" /><span className="kitchen left" /><span className="kitchen right" /></div>
           <motion.span
             className="rally-ball"

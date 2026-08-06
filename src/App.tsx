@@ -3,6 +3,11 @@ import { useMutation, useQuery } from 'convex/react'
 import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import { LiveCourtCard } from './components/court/LiveCourtCard'
+import { CenterMorphModal } from './components/motion/CenterMorphModal'
+import { PlayerQueueMenu } from './components/queue/PlayerQueueMenu'
+import { SessionLeaderboard } from './components/session/SessionLeaderboard'
+import { SessionPlayerProfile } from './components/session/SessionPlayerProfile'
+import { SessionWrapped } from './components/session/SessionWrapped'
 import singleIcon from './assets/single.png'
 import doubleIcon from './assets/double.png'
 import './App.css'
@@ -40,7 +45,12 @@ function useRoute() {
   const navigate = (path: string) => {
     history.pushState({}, '', path)
     setRoute(getRoute())
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    const hash = path.includes('#') ? path.slice(path.indexOf('#') + 1) : ''
+    if (hash) {
+      window.setTimeout(() => document.getElementById(hash)?.scrollIntoView({ behavior: 'smooth' }), 0)
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
   }
   return { route, navigate }
 }
@@ -65,9 +75,9 @@ function Icon({ name, size = 20 }: { name: string; size?: number }) {
 
 function Brand({ onClick }: { onClick: () => void }) {
   return (
-    <button className="brand" onClick={onClick} aria-label="RallyQ home">
+    <button className="brand" onClick={onClick} aria-label="openqueue home">
       <span className="brand-mark"><span /></span>
-      <span>Rally<span>Q</span></span>
+      <span>open<span>queue</span></span>
     </button>
   )
 }
@@ -76,7 +86,7 @@ function Header({ navigate, onProfile, compact = false }: { navigate: (path: str
   return (
     <header className={`site-header ${compact ? 'compact' : ''}`}>
       <Brand onClick={() => navigate('/')} />
-      {!compact && <nav><a href="#how-it-works">How it works</a><a href="#features">Features</a></nav>}
+      {!compact && <nav><a href="#session-history">History</a><a href="#how-it-works">How it works</a><a href="#features">Features</a></nav>}
       <div className="header-actions">
         <button className="icon-button profile-button" onClick={onProfile} aria-label="Open my profile"><Icon name="user" size={18} /><span>My stats</span></button>
         {!compact && <button className="button button-dark button-small" onClick={() => navigate('/create')}><Icon name="plus" size={17} /> Host a session</button>}
@@ -117,7 +127,7 @@ function MiniCourt() {
   ]
   return (
     <div className="court-shell hero-court">
-      <div className="court-topline"><span>COURT 1</span><span className="live-pill"><i /> LIVE</span></div>
+      <div className="court-topline"><span>COURT 1</span></div>
       <div className="court">
         <div className="court-lines"><span className="net" /><span className="kitchen left" /><span className="kitchen right" /></div>
         {people.map((person) => <div key={person.initials} className={`court-player ${person.className}`}><b>{person.initials}</b><small>{person.tier}</small></div>)}
@@ -127,11 +137,65 @@ function MiniCourt() {
   )
 }
 
-function LandingPage({ navigate, onProfile }: { navigate: (path: string) => void; onProfile: () => void }) {
+function SessionHistory({ guestKey, navigate }: { guestKey: string; navigate: (path: string) => void }) {
+  const sessions = useQuery(api.queue.getSessionHistory, { ownerKey: guestKey })
+
+  return (
+    <section className="session-history-section" id="session-history" aria-labelledby="session-history-title">
+      <div className="session-history-heading">
+        <div>
+          <p className="eyebrow">Recent play</p>
+          <h2 id="session-history-title">Your sessions</h2>
+          <p>Resume an open session or revisit final standings and match history.</p>
+        </div>
+        {sessions?.length ? <span>{sessions.length} saved</span> : null}
+      </div>
+
+      {sessions === undefined ? (
+        <div className="session-history-empty" aria-live="polite">Loading your session history…</div>
+      ) : sessions.length ? (
+        <div className="session-history-grid">
+          {sessions.map((session) => (
+            <button
+              type="button"
+              className="session-history-card"
+              key={session.sessionId}
+              onClick={() => navigate(`/session/${session.sessionId}`)}
+              aria-label={`View recap for ${session.name}`}
+            >
+              <span className="session-history-card-top">
+                <span className={`session-history-status ${session.status}`}><i /> {session.status === 'ended' ? 'Ended' : 'Active'}</span>
+                <time dateTime={new Date(session.activityAt).toISOString()}>
+                  {new Date(session.activityAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                </time>
+              </span>
+              <strong>{session.name}</strong>
+              <span className="session-history-meta">
+                <span>{session.format === 'doubles' ? 'Doubles' : 'Singles'}</span>
+                <i aria-hidden="true" />
+                <span>{session.courtCount} {session.courtCount === 1 ? 'court' : 'courts'}</span>
+              </span>
+              <span className="session-history-link">{session.status === 'ended' ? 'View recap' : 'Resume session'} <Icon name="arrow" size={17} /></span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="session-history-empty">
+          <span><Icon name="clock" size={20} /></span>
+          <div><strong>No saved sessions yet</strong><p>Sessions you host will appear here automatically.</p></div>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function LandingPage({ navigate, onProfile, guestKey }: { navigate: (path: string) => void; onProfile: () => void; guestKey: string }) {
   return (
     <div className="landing-page">
       <Header navigate={navigate} onProfile={onProfile} />
       <main>
+        <SessionHistory guestKey={guestKey} navigate={navigate} />
+
         <section className="hero-section">
           <div className="hero-copy">
             <div className="status-badge"><span className="avatar-stack"><i>J</i><i>M</i><i>S</i></span><strong>1,200+ rallies organized</strong></div>
@@ -160,7 +224,7 @@ function LandingPage({ navigate, onProfile }: { navigate: (path: string) => void
           <div className="steps-grid">
             <article><span className="step-number">01</span><div className="step-icon lime"><Icon name="plus" /></div><h3>Create your session</h3><p>Set your courts, format, and game rules. It takes less than a minute.</p></article>
             <article><span className="step-number">02</span><div className="step-icon peach"><Icon name="users" /></div><h3>Add your players</h3><p>Add everyone by name and skill tier. Guests get stats without an account.</p></article>
-            <article><span className="step-number">03</span><div className="step-icon blue"><Icon name="trophy" /></div><h3>Play, rotate, repeat</h3><p>RallyQ handles fair rotations while you track scores, wins, and losses.</p></article>
+            <article><span className="step-number">03</span><div className="step-icon blue"><Icon name="trophy" /></div><h3>Play, rotate, repeat</h3><p>openqueue handles fair rotations while you track scores, wins, and losses.</p></article>
           </div>
         </section>
 
@@ -169,7 +233,7 @@ function LandingPage({ navigate, onProfile }: { navigate: (path: string) => void
           <div className="feature-list"><span><Icon name="check" /> Fair, automatic rotations</span><span><Icon name="check" /> Singles and doubles</span><span><Icon name="check" /> Guest match profiles</span><span><Icon name="check" /> Live score tracking</span></div>
         </section>
       </main>
-      <footer><Brand onClick={() => navigate('/')} /><span>Built for better rallies.</span><span>© 2026 RallyQ</span></footer>
+      <footer><Brand onClick={() => navigate('/')} /><span>Built for better rallies.</span><span>© 2026 openqueue</span></footer>
     </div>
   )
 }
@@ -284,12 +348,17 @@ function CreateSessionPage({ navigate, onProfile, guestKey }: { navigate: (path:
   )
 }
 
-function FinishMatchModal({ match, players, trackScore, onClose, onSubmit, busy }: { match: { teamA: Id<'players'>[]; teamB: Id<'players'>[] }; players: Array<{ _id: Id<'players'>; name: string }>; trackScore: boolean; onClose: () => void; onSubmit: (winner: 'A' | 'B', scoreA: number | null, scoreB: number | null) => void; busy: boolean }) {
+function FinishMatchModal({ match, players, trackScore, onSubmit, busy }: { match: { teamA: Id<'players'>[]; teamB: Id<'players'>[] }; players: Array<{ _id: Id<'players'>; name: string }>; trackScore: boolean; onSubmit: (winner: 'A' | 'B', scoreA: number | null, scoreB: number | null) => void; busy: boolean }) {
   const [winner, setWinner] = useState<'A' | 'B'>('A')
   const [scoreA, setScoreA] = useState(11)
   const [scoreB, setScoreB] = useState(7)
   const names = (ids: Id<'players'>[]) => ids.map((id) => players.find((p) => p._id === id)?.name.split(' ')[0]).join(' & ')
-  return <div className="modal-backdrop"><div className="finish-modal"><button className="modal-close" onClick={onClose}><Icon name="close" /></button><p className="eyebrow">Finish match</p><h2>Who took the win?</h2><div className="winner-options"><button className={winner === 'A' ? 'selected' : ''} onClick={() => setWinner('A')}><span>A</span><strong>{names(match.teamA)}</strong>{winner === 'A' && <Icon name="check" />}</button><button className={winner === 'B' ? 'selected' : ''} onClick={() => setWinner('B')}><span>B</span><strong>{names(match.teamB)}</strong>{winner === 'B' && <Icon name="check" />}</button></div>{trackScore && <div className="score-inputs"><label>Final score</label><div><input type="number" min="0" value={scoreA} onChange={(e) => setScoreA(Number(e.target.value))} /><span>—</span><input type="number" min="0" value={scoreB} onChange={(e) => setScoreB(Number(e.target.value))} /></div></div>}<button className="button button-primary full-button" disabled={busy} onClick={() => onSubmit(winner, trackScore ? scoreA : null, trackScore ? scoreB : null)}>{busy ? 'Saving…' : 'Save result & rotate'} <Icon name="arrow" /></button></div></div>
+  return <div className="finish-modal"><p className="eyebrow">Finish match</p><h2>Who took the win?</h2><p id="finish-match-description" className="finish-description">Choose the winning team, then save the result to rotate the queue.</p><div className="winner-options"><button className={winner === 'A' ? 'selected' : ''} onClick={() => setWinner('A')}><span>A</span><strong>{names(match.teamA)}</strong>{winner === 'A' && <Icon name="check" />}</button><button className={winner === 'B' ? 'selected' : ''} onClick={() => setWinner('B')}><span>B</span><strong>{names(match.teamB)}</strong>{winner === 'B' && <Icon name="check" />}</button></div>{trackScore && <div className="score-inputs"><label>Final score</label><div><input type="number" min="0" value={scoreA} onChange={(e) => setScoreA(Number(e.target.value))} /><span>—</span><input type="number" min="0" value={scoreB} onChange={(e) => setScoreB(Number(e.target.value))} /></div></div>}<button className="button button-primary full-button" disabled={busy} onClick={() => onSubmit(winner, trackScore ? scoreA : null, trackScore ? scoreB : null)}>{busy ? 'Saving…' : 'Save result & rotate'} <Icon name="arrow" /></button></div>
+}
+
+function EndSessionConfirm({ activeMatches, busy, onCancel, onConfirm }: { activeMatches: number; busy: boolean; onCancel: () => void; onConfirm: () => void }) {
+  const blocked = activeMatches > 0
+  return <div className="end-session-modal"><span className="end-session-icon"><Icon name="close" size={22} /></span><p className="eyebrow">End session</p><h2>Wrap up this session?</h2><p id="end-session-description">{blocked ? `There ${activeMatches === 1 ? 'is' : 'are'} still ${activeMatches} active match${activeMatches === 1 ? '' : 'es'}. Finish ${activeMatches === 1 ? 'it' : 'them'} before ending the session.` : 'This locks the courts and queue, then publishes the final winner, leaderboard, and player match histories.'}</p><div className="end-session-actions"><button type="button" className="button button-light" onClick={onCancel}>Keep playing</button><button type="button" className="button end-session-confirm" onClick={onConfirm} disabled={blocked || busy}>{blocked ? 'Finish matches first' : busy ? 'Ending…' : 'Yes, end session'}</button></div></div>
 }
 
 function SessionPage({ sessionId, navigate, onProfile, guestKey }: { sessionId: string; navigate: (path: string) => void; onProfile: () => void; guestKey: string }) {
@@ -297,49 +366,134 @@ function SessionPage({ sessionId, navigate, onProfile, guestKey }: { sessionId: 
   const startNext = useMutation(api.queue.startNextMatch)
   const complete = useMutation(api.queue.completeMatch)
   const addPlayerMutation = useMutation(api.queue.addPlayer)
-  const updateCourtCount = useMutation(api.queue.updateCourtCount)
+  const updatePlayerTierMutation = useMutation(api.queue.updatePlayerTier)
+  const removePlayerMutation = useMutation(api.queue.removePlayer)
+  const addCourtMutation = useMutation(api.queue.addCourt)
+  const removeCourtMutation = useMutation(api.queue.removeCourt)
+  const endSessionMutation = useMutation(api.queue.endSession)
   const [busyCourt, setBusyCourt] = useState<number | null>(null)
-  const [updatingCourts, setUpdatingCourts] = useState(false)
+  const [addingCourt, setAddingCourt] = useState(false)
+  const [removingCourt, setRemovingCourt] = useState<number | null>(null)
   const [finishingId, setFinishingId] = useState<Id<'matches'> | null>(null)
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState('')
   const [newPlayer, setNewPlayer] = useState('')
   const [newTier, setNewTier] = useState<Tier>('Beginner')
+  const [busyPlayer, setBusyPlayer] = useState<Id<'players'> | null>(null)
+  const [endConfirmOpen, setEndConfirmOpen] = useState(false)
+  const [endingSession, setEndingSession] = useState(false)
+  const [selectedPlayerId, setSelectedPlayerId] = useState<Id<'players'> | null>(null)
 
   const activeMatches = useMemo(() => data?.matches.filter((match) => match.status === 'playing') ?? [], [data?.matches])
   const queuedPlayers = data?.players.filter((player) => player.queued) ?? []
   const completedMatches = data?.matches.filter((match) => match.status === 'completed') ?? []
   const activePlayerIds = useMemo(() => new Set(activeMatches.flatMap((match) => [...match.teamA, ...match.teamB])), [activeMatches])
   const currentMatch = activeMatches.find((match) => match._id === finishingId)
+  const selectedPlayer = data?.players.find((player) => player._id === selectedPlayerId)
   const start = async (courtNumber: number) => { setNotice(''); setBusyCourt(courtNumber); try { await startNext({ sessionId: sessionId as Id<'sessions'>, ownerKey: guestKey, courtNumber }) } catch (error) { setNotice(error instanceof Error ? error.message.replace(/^.*Uncaught Error:\s*/, '') : 'Could not start a match.') } finally { setBusyCourt(null) } }
   const finish = async (winner: 'A' | 'B', scoreA: number | null, scoreB: number | null) => { if (!finishingId) return; setSaving(true); try { await complete({ matchId: finishingId, ownerKey: guestKey, winner, scoreA, scoreB }); setFinishingId(null) } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not save the result.') } finally { setSaving(false) } }
   const add = async (event: FormEvent) => { event.preventDefault(); if (!newPlayer.trim()) return; try { await addPlayerMutation({ sessionId: sessionId as Id<'sessions'>, ownerKey: guestKey, name: newPlayer, tier: newTier }); setNewPlayer('') } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not add player.') } }
-  const adjustCourts = async (change: -1 | 1) => {
-    if (!data) return
+  const changePlayerTier = async (playerId: Id<'players'>, tier: Tier) => {
     setNotice('')
-    setUpdatingCourts(true)
+    setBusyPlayer(playerId)
     try {
-      await updateCourtCount({ sessionId: sessionId as Id<'sessions'>, ownerKey: guestKey, courtCount: data.session.courtCount + change })
+      await updatePlayerTierMutation({ playerId, ownerKey: guestKey, tier })
+      return true
     } catch (error) {
-      setNotice(error instanceof Error ? error.message.replace(/^.*Uncaught Error:\s*/, '') : 'Could not update the courts.')
+      setNotice(error instanceof Error ? error.message.replace(/^.*Uncaught Error:\s*/, '') : 'Could not update the player tier.')
+      return false
     } finally {
-      setUpdatingCourts(false)
+      setBusyPlayer(null)
+    }
+  }
+  const deletePlayer = async (playerId: Id<'players'>) => {
+    setNotice('')
+    setBusyPlayer(playerId)
+    try {
+      await removePlayerMutation({ playerId, ownerKey: guestKey })
+      return true
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message.replace(/^.*Uncaught Error:\s*/, '') : 'Could not delete the player.')
+      return false
+    } finally {
+      setBusyPlayer(null)
+    }
+  }
+  const addCourt = async () => {
+    setNotice('')
+    setAddingCourt(true)
+    try {
+      await addCourtMutation({ sessionId: sessionId as Id<'sessions'>, ownerKey: guestKey })
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message.replace(/^.*Uncaught Error:\s*/, '') : 'Could not add the court.')
+    } finally {
+      setAddingCourt(false)
+    }
+  }
+  const removeCourt = async (courtNumber: number) => {
+    setNotice('')
+    setRemovingCourt(courtNumber)
+    try {
+      await removeCourtMutation({ sessionId: sessionId as Id<'sessions'>, ownerKey: guestKey, courtNumber })
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message.replace(/^.*Uncaught Error:\s*/, '') : 'Could not remove the court.')
+    } finally {
+      setRemovingCourt(null)
+    }
+  }
+  const endSession = async () => {
+    setNotice('')
+    setEndingSession(true)
+    try {
+      await endSessionMutation({ sessionId: sessionId as Id<'sessions'>, ownerKey: guestKey })
+      setEndConfirmOpen(false)
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message.replace(/^.*Uncaught Error:\s*/, '') : 'Could not end the session.')
+    } finally {
+      setEndingSession(false)
     }
   }
 
   if (data === undefined) return <div className="loading-screen"><span className="brand-mark"><span /></span><p>Setting up the courts…</p></div>
   if (data === null) return <div className="not-found"><h1>Session not found.</h1><button className="button button-primary" onClick={() => navigate('/')}>Back home</button></div>
-  return <div className="app-page session-page"><Header navigate={navigate} onProfile={onProfile} compact /><main className="session-main"><div className="session-heading"><div><button className="back-link" onClick={() => navigate('/')}><Icon name="back" size={18} /> All sessions</button><div className="session-title-line"><h1>{data.session.name}</h1><span className="active-tag"><i /> Active</span></div><p>{data.session.format === 'doubles' ? 'Doubles' : 'Singles'} · First to {data.session.pointsToWin}, win by {data.session.winBy} · {data.session.courtCount} courts</p></div><div className="session-summary"><div><strong>{activeMatches.length}</strong><span>Playing</span></div><div><strong>{queuedPlayers.length}</strong><span>In queue</span></div><div><strong>{completedMatches.length}</strong><span>Finished</span></div></div></div>
-    {notice && <div className="notice"><span>{notice}</span><button onClick={() => setNotice('')}><Icon name="close" size={16} /></button></div>}
-    <div className="session-layout"><section className="courts-column"><div className="column-head"><div><p className="eyebrow">Live play</p><h2>Courts</h2></div><div className="court-head-actions"><span>{activeMatches.length} of {data.session.courtCount} active</span><div className="court-count-controls" aria-label="Change number of courts"><button type="button" onClick={() => adjustCourts(-1)} disabled={updatingCourts || data.session.courtCount <= 1} aria-label="Remove last court" title="Remove last court">−</button><strong>{data.session.courtCount}</strong><button type="button" onClick={() => adjustCourts(1)} disabled={updatingCourts || data.session.courtCount >= 12} aria-label="Add a court" title="Add a court">+</button></div></div></div><div className="courts-grid">{Array.from({ length: data.session.courtCount }, (_, index) => { const courtNumber = index + 1; const match = activeMatches.find((item) => item.courtNumber === courtNumber); return <LiveCourtCard key={courtNumber} courtNumber={courtNumber} match={match} players={data.players} onStart={() => start(courtNumber)} onFinish={() => match && setFinishingId(match._id)} busy={busyCourt === courtNumber} /> })}</div></section>
-    <aside className="queue-column"><div className="queue-header"><div><p className="eyebrow">Rotation</p><h2>Player queue</h2></div><span>{queuedPlayers.length}</span></div><div className="queue-list">{queuedPlayers.length ? queuedPlayers.map((player, index) => <div className="queue-player" key={player._id}><strong className="queue-position">{index + 1}</strong><span className={`player-seed ${playerColors[index % playerColors.length]}`}>{player.initials}</span><span className="queue-player-name"><strong>{player.name}</strong><small>{player.tier} · {player.wins}W {player.losses}L</small></span>{index < (data.session.format === 'doubles' ? 4 : 2) && <span className="up-next-tag">UP NEXT</span>}</div>) : <div className="empty-queue"><Icon name="clock" /><p>Everyone is on court or has reached their limit.</p></div>}</div><form className="quick-add" onSubmit={add}><h3><Icon name="plus" size={17} /> Add a player</h3><div><input value={newPlayer} onChange={(e) => setNewPlayer(e.target.value)} placeholder="Player name" aria-label="New player name" /><select value={newTier} onChange={(e) => setNewTier(e.target.value as Tier)} aria-label="New player tier">{tiers.map((tier) => <option key={tier}>{tier}</option>)}</select><button aria-label="Add player"><Icon name="arrow" size={17} /></button></div></form><div className="bench"><h3>Playing now</h3>{data.players.filter((player) => activePlayerIds.has(player._id)).map((player) => <span key={player._id}><i className={`player-seed ${playerColors[data.players.indexOf(player) % playerColors.length]}`}>{player.initials}</i>{player.name}</span>)}</div></aside></div></main>{currentMatch && <FinishMatchModal match={currentMatch} players={data.players} trackScore={data.session.scoreTracking === 'score'} onClose={() => setFinishingId(null)} onSubmit={finish} busy={saving} />}</div>
+  return <div className="app-page session-page">
+    <Header navigate={navigate} onProfile={onProfile} compact />
+    <main className="session-main">
+      <div className="session-heading">
+        <div>
+          <button className="back-link" onClick={() => navigate(data.session.status === 'ended' ? '/#session-history' : '/')}><Icon name="back" size={18} /> All sessions</button>
+          <div className="session-title-line"><h1>{data.session.name}</h1><span className={`active-tag ${data.session.status === 'ended' ? 'ended' : ''}`}><i /> {data.session.status === 'ended' ? 'Ended' : 'Active'}</span></div>
+          <p>{data.session.format === 'doubles' ? 'Doubles' : 'Singles'} · First to {data.session.pointsToWin}, win by {data.session.winBy} · {data.session.courtCount} courts</p>
+        </div>
+        <div className="session-heading-actions">
+          <div className="session-summary"><div><strong>{activeMatches.length}</strong><span>Playing</span></div><div><strong>{data.session.status === 'ended' ? data.players.length : queuedPlayers.length}</strong><span>{data.session.status === 'ended' ? 'Players' : 'In queue'}</span></div><div><strong>{completedMatches.length}</strong><span>Finished</span></div></div>
+          {data.session.status === 'active' && <button type="button" className="end-session-button" onClick={() => setEndConfirmOpen(true)}>End session</button>}
+        </div>
+      </div>
+
+      {notice && <div className="notice"><span>{notice}</span><button onClick={() => setNotice('')}><Icon name="close" size={16} /></button></div>}
+
+      {data.session.status === 'ended' ? <div className="wrapped-layout">
+        <SessionWrapped session={data.session} players={data.players} completedMatches={completedMatches.length} onPlayerClick={setSelectedPlayerId} />
+        <SessionLeaderboard players={data.players} final onPlayerClick={setSelectedPlayerId} />
+      </div> : <div className="session-layout">
+        <section className="courts-column"><div className="column-head"><div><h2>Courts</h2><p>Assign, start, and record each match.</p></div><div className="court-head-actions"><span>{activeMatches.length} of {data.session.courtCount} active</span><button type="button" className="add-court-button" onClick={addCourt} disabled={addingCourt || data.session.courtCount >= 12}><Icon name="plus" size={17} /> {addingCourt ? 'Adding…' : 'Add court'}</button></div></div><div className="courts-grid">{Array.from({ length: data.session.courtCount }, (_, index) => { const courtNumber = index + 1; const match = activeMatches.find((item) => item.courtNumber === courtNumber); return <LiveCourtCard key={courtNumber} courtNumber={courtNumber} match={match} players={data.players} onStart={() => start(courtNumber)} onFinish={() => match && setFinishingId(match._id)} onRemove={() => removeCourt(courtNumber)} busy={busyCourt === courtNumber} removing={removingCourt === courtNumber} canRemove={data.session.courtCount > 1 && !match} /> })}</div></section>
+        <aside className="queue-column"><div className="queue-header"><div><p className="eyebrow">Rotation</p><h2>Player queue</h2></div><span>{queuedPlayers.length}</span></div><div className="queue-list">{queuedPlayers.length ? queuedPlayers.map((player, index) => <div className="queue-player" key={player._id}><strong className="queue-position">{index + 1}</strong><span className={`player-seed ${playerColors[index % playerColors.length]}`}>{player.initials}</span><button type="button" className="queue-player-name queue-player-profile-button" onClick={() => setSelectedPlayerId(player._id)} aria-label={`View ${player.name}'s session profile`}><strong>{player.name}</strong><small>{player.tier} · {player.wins}W {player.losses}L</small></button>{index < (data.session.format === 'doubles' ? 4 : 2) && <span className="up-next-tag">UP NEXT</span>}<PlayerQueueMenu playerName={player.name} tier={player.tier} busy={busyPlayer === player._id} onTierChange={(tier) => changePlayerTier(player._id, tier)} onDelete={() => deletePlayer(player._id)} /></div>) : <div className="empty-queue"><Icon name="clock" /><p>Everyone is on court or has reached their limit.</p></div>}</div><form className="quick-add" onSubmit={add}><h3><Icon name="plus" size={17} /> Add a player</h3><div><input value={newPlayer} onChange={(e) => setNewPlayer(e.target.value)} placeholder="Player name" aria-label="New player name" /><select value={newTier} onChange={(e) => setNewTier(e.target.value as Tier)} aria-label="New player tier">{tiers.map((tier) => <option key={tier}>{tier}</option>)}</select><button aria-label="Add player"><Icon name="arrow" size={17} /></button></div></form><div className="bench"><h3>Playing now</h3>{data.players.filter((player) => activePlayerIds.has(player._id)).map((player) => <button type="button" key={player._id} onClick={() => setSelectedPlayerId(player._id)} aria-label={`View ${player.name}'s session profile`}><i className={`player-seed ${playerColors[data.players.indexOf(player) % playerColors.length]}`}>{player.initials}</i>{player.name}</button>)}</div></aside>
+        <SessionLeaderboard players={data.players} onPlayerClick={setSelectedPlayerId} />
+      </div>}
+    </main>
+
+    <CenterMorphModal open={Boolean(currentMatch)} onOpenChange={(open) => { if (!open) setFinishingId(null) }} ariaLabel="Finish match" ariaDescribedBy="finish-match-description">{currentMatch && <FinishMatchModal match={currentMatch} players={data.players} trackScore={data.session.scoreTracking === 'score'} onSubmit={finish} busy={saving} />}</CenterMorphModal>
+    <CenterMorphModal open={endConfirmOpen} onOpenChange={setEndConfirmOpen} ariaLabel="Confirm end session" ariaDescribedBy="end-session-description"><EndSessionConfirm activeMatches={activeMatches.length} busy={endingSession} onCancel={() => setEndConfirmOpen(false)} onConfirm={endSession} /></CenterMorphModal>
+    <CenterMorphModal open={Boolean(selectedPlayer)} onOpenChange={(open) => { if (!open) setSelectedPlayerId(null) }} ariaLabel={selectedPlayer ? `${selectedPlayer.name} session profile` : 'Player session profile'}>{selectedPlayer && <SessionPlayerProfile player={selectedPlayer} players={data.players} matches={data.matches} onPlayerClick={setSelectedPlayerId} />}</CenterMorphModal>
+  </div>
 }
 
 function App() {
   const { route, navigate } = useRoute()
   const [guestKey] = useState(getGuestKey)
   const [profileOpen, setProfileOpen] = useState(false)
-  return <>{route.page === 'home' && <LandingPage navigate={navigate} onProfile={() => setProfileOpen(true)} />}{route.page === 'create' && <CreateSessionPage navigate={navigate} onProfile={() => setProfileOpen(true)} guestKey={guestKey} />}{route.page === 'session' && <SessionPage sessionId={route.id} navigate={navigate} onProfile={() => setProfileOpen(true)} guestKey={guestKey} />}{profileOpen && <ProfilePanel guestKey={guestKey} onClose={() => setProfileOpen(false)} />}</>
+  return <>{route.page === 'home' && <LandingPage navigate={navigate} onProfile={() => setProfileOpen(true)} guestKey={guestKey} />}{route.page === 'create' && <CreateSessionPage navigate={navigate} onProfile={() => setProfileOpen(true)} guestKey={guestKey} />}{route.page === 'session' && <SessionPage sessionId={route.id} navigate={navigate} onProfile={() => setProfileOpen(true)} guestKey={guestKey} />}{profileOpen && <ProfilePanel guestKey={guestKey} onClose={() => setProfileOpen(false)} />}</>
 }
 
 export default App

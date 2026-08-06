@@ -13,7 +13,10 @@ export default defineSchema({
     ownerKey: v.string(),
     status: v.union(v.literal("active"), v.literal("ended")),
     createdAt: v.number(),
-  }).index("by_ownerKey", ["ownerKey"]),
+    endedAt: v.optional(v.number()),
+  })
+    .index("by_ownerKey", ["ownerKey"])
+    .index("by_ownerKey_and_status", ["ownerKey", "status"]),
 
   players: defineTable({
     sessionId: v.id("sessions"),
@@ -32,6 +35,7 @@ export default defineSchema({
     gamesPlayed: v.number(),
     queued: v.boolean(),
     queuePosition: v.number(),
+    removedAt: v.optional(v.number()),
   })
     .index("by_sessionId", ["sessionId"])
     .index("by_guestKey", ["guestKey"]),
