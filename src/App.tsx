@@ -120,19 +120,23 @@ function ProfilePanel({ guestKey, onClose }: { guestKey: string; onClose: () => 
 
 function MiniCourt() {
   const people = [
-    { initials: 'JR', className: 'mint p1', tier: 'L3' },
-    { initials: 'MC', className: 'orange p2', tier: 'L2' },
-    { initials: 'SW', className: 'aqua p3', tier: 'L3' },
-    { initials: 'AL', className: 'pink p4', tier: 'L4' },
+    { initials: 'JR', className: 'mint p1', tier: '5' },
+    { initials: 'MC', className: 'orange p2', tier: '2' },
+    { initials: 'SW', className: 'aqua p3', tier: '3' },
+    { initials: 'AL', className: 'pink p4', tier: '4' },
   ]
   return (
-    <div className="court-shell hero-court">
-      <div className="court-topline"><span>COURT 1</span></div>
-      <div className="court">
+    <div className="live-court-card hero-court">
+      <div className="court-card-head">
+        <span className="court-number">COURT 1</span>
+        <span className="hero-live-pill"><i /> LIVE</span>
+      </div>
+      <div className="court live-court">
         <div className="court-lines"><span className="net" /><span className="kitchen left" /><span className="kitchen right" /></div>
+        <span className="rally-ball hero-rally-ball" aria-hidden="true" />
         {people.map((person) => <div key={person.initials} className={`court-player ${person.className}`}><b>{person.initials}</b><small>{person.tier}</small></div>)}
       </div>
-      <div className="court-matchup"><span>Jamie · Mia</span><em>VS</em><span>Sam · Alex</span></div>
+      <div className="court-matchup"><span>Final Boss</span><em>VS</em><span>Everyone</span></div>
     </div>
   )
 }

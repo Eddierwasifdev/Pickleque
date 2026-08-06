@@ -335,6 +335,64 @@
   letter-spacing: 1.4px;
   margin-bottom: 12px;
 }
+.live-court-card.hero-court {
+  height: auto;
+}
+.hero-court .court-card-head {
+  min-height: 28px;
+}
+.hero-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 5px 8px;
+  background: #ffffff14;
+  color: #e4ebe6;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+}
+.hero-live-pill i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--lime);
+  box-shadow: 0 0 0 3px #d7f35b22;
+}
+.hero-court .court-player {
+  width: 40px;
+  height: 40px;
+  font-size: 11px;
+}
+.hero-court .court-matchup {
+  font-size: 12px;
+}
+.hero-rally-ball {
+  animation: hero-rally 3.4s ease-in-out infinite;
+}
+@keyframes hero-rally {
+  0%,
+  100% {
+    transform: translate(-22px, 11px);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(18px, -10px);
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-rally-ball {
+    animation: none;
+  }
+}
 .court {
   position: relative;
   aspect-ratio: 2/1;
