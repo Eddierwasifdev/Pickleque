@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as matchmaking from "../matchmaking.js";
 import type * as queue from "../queue.js";
 
 import type {
@@ -17,6 +18,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  matchmaking: typeof matchmaking;
   queue: typeof queue;
 }>;
 

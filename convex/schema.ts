@@ -35,6 +35,7 @@ export default defineSchema({
     gamesPlayed: v.number(),
     queued: v.boolean(),
     queuePosition: v.number(),
+    gameLimitOverride: v.optional(v.boolean()),
     removedAt: v.optional(v.number()),
   })
     .index("by_sessionId", ["sessionId"])

@@ -7,7 +7,9 @@ type MenuView = 'actions' | 'tier' | 'delete'
 type PlayerQueueMenuProps = {
   playerName: string
   tier: Tier
+  availability: 'queued' | 'sitting-out'
   busy: boolean
+  onAvailabilityChange: (available: boolean) => Promise<boolean>
   onTierChange: (tier: Tier) => Promise<boolean>
   onDelete: () => Promise<boolean>
 }
@@ -35,7 +37,13 @@ function BackIcon() {
   return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
 }
 
-export function PlayerQueueMenu({ playerName, tier, busy, onTierChange, onDelete }: PlayerQueueMenuProps) {
+function AvailabilityIcon({ available }: { available: boolean }) {
+  return available
+    ? <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m8 5 11 7-11 7Z" /></svg>
+    : <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg>
+}
+
+export function PlayerQueueMenu({ playerName, tier, availability, busy, onAvailabilityChange, onTierChange, onDelete }: PlayerQueueMenuProps) {
   const reduceMotion = useReducedMotion() ?? false
   const layoutId = `${useId()}-player-menu`
   const rootRef = useRef<HTMLDivElement>(null)
@@ -78,6 +86,10 @@ export function PlayerQueueMenu({ playerName, tier, busy, onTierChange, onDelete
 
   const remove = async () => {
     if (await onDelete()) close()
+  }
+
+  const changeAvailability = async () => {
+    if (await onAvailabilityChange(availability === 'sitting-out')) close(true)
   }
 
   return (
@@ -127,6 +139,9 @@ export function PlayerQueueMenu({ playerName, tier, busy, onTierChange, onDelete
             <AnimatePresence mode="wait" initial={false}>
               {view === 'actions' && (
                 <motion.div key="actions" className="player-menu-items" initial="hidden" animate="show" exit={{ opacity: 0 }} variants={reduceMotion ? undefined : listVariants}>
+                  <motion.button variants={reduceMotion ? undefined : itemVariants} type="button" role="menuitem" disabled={busy} onClick={changeAvailability}>
+                    <span className="player-menu-item-icon"><AvailabilityIcon available={availability === 'sitting-out'} /></span><span><strong>{availability === 'queued' ? 'Sit out' : 'Ready to play'}</strong><small>{availability === 'queued' ? 'Pause rotation' : 'Return to rotation'}</small></span>
+                  </motion.button>
                   <motion.button variants={reduceMotion ? undefined : itemVariants} type="button" role="menuitem" onClick={() => setView('tier')}>
                     <span className="player-menu-item-icon">T</span><span><strong>Change tier</strong><small>Currently {tier}</small></span><b>›</b>
                   </motion.button>

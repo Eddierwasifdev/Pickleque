@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { getRotationRound, selectNextMatch } from "./matchmaking";
 
 const tierValidator = v.union(
   v.literal("Novice"),
@@ -22,6 +23,7 @@ const playerReturn = v.object({
   gamesPlayed: v.number(),
   queued: v.boolean(),
   queuePosition: v.number(),
+  gameLimitOverride: v.optional(v.boolean()),
   removedAt: v.optional(v.number()),
 });
 
@@ -62,6 +64,10 @@ function getInitials(name: string) {
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase() ?? "")
     .join("");
+}
+
+function isBelowGameLimit(player: { gamesPlayed: number; gameLimitOverride?: boolean }, gameLimit: number | null) {
+  return gameLimit === null || player.gamesPlayed < gameLimit || player.gameLimitOverride === true;
 }
 
 export const createSession = mutation({
@@ -208,6 +214,16 @@ export const getSession = query({
       session: sessionReturn,
       players: v.array(playerReturn),
       matches: v.array(matchReturn),
+      rotation: v.object({
+        round: v.union(v.number(), v.null()),
+        suggestedMatch: v.union(
+          v.null(),
+          v.object({
+            teamA: v.array(v.id("players")),
+            teamB: v.array(v.id("players")),
+          }),
+        ),
+      }),
     }),
   ),
   handler: async (ctx, args) => {
@@ -222,13 +238,30 @@ export const getSession = query({
       .withIndex("by_sessionId", (q) => q.eq("sessionId", args.sessionId))
       .order("desc")
       .take(100);
+    const recentCompletedMatches = await ctx.db
+      .query("matches")
+      .withIndex("by_sessionId_and_status", (q) =>
+        q.eq("sessionId", args.sessionId).eq("status", "completed"),
+      )
+      .order("desc")
+      .take(100);
     const { ownerKey: _ownerKey, ...publicSession } = session;
+    const suggestedMatch = selectNextMatch({
+      players,
+      matches: recentCompletedMatches,
+      format: session.format,
+      gameLimit: session.gameLimit,
+    });
     return {
       session: publicSession,
       players: players
         .filter((player) => player.removedAt === undefined)
         .sort((a, b) => a.queuePosition - b.queuePosition),
       matches,
+      rotation: {
+        round: getRotationRound(players, session.gameLimit),
+        suggestedMatch,
+      },
     };
   },
 });
@@ -280,6 +313,51 @@ export const updatePlayerTier = mutation({
     if (!session || session.ownerKey !== args.ownerKey) throw new Error("Only the host can edit players.");
     if (session.status !== "active") throw new Error("This session has ended.");
     await ctx.db.patch(player._id, { tier: args.tier });
+    return null;
+  },
+});
+
+export const setPlayerAvailability = mutation({
+  args: {
+    playerId: v.id("players"),
+    ownerKey: v.string(),
+    available: v.boolean(),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const player = await ctx.db.get("players", args.playerId);
+    if (!player || player.removedAt !== undefined) throw new Error("That player is no longer in this session.");
+    const session = await ctx.db.get("sessions", player.sessionId);
+    if (!session || session.ownerKey !== args.ownerKey) throw new Error("Only the host can update player availability.");
+    if (session.status !== "active") throw new Error("This session has ended.");
+
+    const playingMatches = await ctx.db
+      .query("matches")
+      .withIndex("by_sessionId_and_status", (q) =>
+        q.eq("sessionId", player.sessionId).eq("status", "playing"),
+      )
+      .take(session.courtCount);
+    if (playingMatches.some((match) => match.teamA.includes(player._id) || match.teamB.includes(player._id))) {
+      throw new Error("Finish this player's active match before changing their availability.");
+    }
+
+    if (!args.available) {
+      if (player.queued) await ctx.db.patch(player._id, { queued: false });
+      return null;
+    }
+    if (player.queued && isBelowGameLimit(player, session.gameLimit)) return null;
+
+    const players = await ctx.db
+      .query("players")
+      .withIndex("by_sessionId", (q) => q.eq("sessionId", player.sessionId))
+      .take(100);
+    const queuePosition = Math.max(-1, ...players.map((candidate) => candidate.queuePosition)) + 1;
+    const reachedLimit = session.gameLimit !== null && player.gamesPlayed >= session.gameLimit;
+    await ctx.db.patch(player._id, {
+      queued: true,
+      queuePosition,
+      ...(reachedLimit ? { gameLimitOverride: true } : {}),
+    });
     return null;
   },
 });
@@ -397,20 +475,33 @@ export const startNextMatch = mutation({
       .query("players")
       .withIndex("by_sessionId", (q) => q.eq("sessionId", args.sessionId))
       .take(100);
-    const nextPlayers = players
-      .filter((player) => player.removedAt === undefined && player.queued && (session.gameLimit === null || player.gamesPlayed < session.gameLimit))
-      .sort((a, b) => a.queuePosition - b.queuePosition)
-      .slice(0, playersNeeded);
-    if (nextPlayers.length < playersNeeded) {
-      throw new Error(`Add at least ${playersNeeded - nextPlayers.length} more eligible player${playersNeeded - nextPlayers.length === 1 ? "" : "s"}.`);
+    const recentMatches = await ctx.db
+      .query("matches")
+      .withIndex("by_sessionId_and_status", (q) =>
+        q.eq("sessionId", args.sessionId).eq("status", "completed"),
+      )
+      .order("desc")
+      .take(100);
+    const suggestedMatch = selectNextMatch({
+      players,
+      matches: recentMatches,
+      format: session.format,
+      gameLimit: session.gameLimit,
+    });
+    if (!suggestedMatch) {
+      const eligibleCount = players.filter((player) => player.removedAt === undefined
+        && player.queued
+        && isBelowGameLimit(player, session.gameLimit)).length;
+      const missingPlayers = playersNeeded - eligibleCount;
+      throw new Error(`Add at least ${missingPlayers} more eligible player${missingPlayers === 1 ? "" : "s"}.`);
     }
-    for (const player of nextPlayers) await ctx.db.patch(player._id, { queued: false });
-    const teamSize = playersNeeded / 2;
+    const participantIds = [...suggestedMatch.teamA, ...suggestedMatch.teamB];
+    for (const playerId of participantIds) await ctx.db.patch(playerId, { queued: false });
     return await ctx.db.insert("matches", {
       sessionId: args.sessionId,
       courtNumber: Math.floor(args.courtNumber),
-      teamA: nextPlayers.slice(0, teamSize).map((player) => player._id),
-      teamB: nextPlayers.slice(teamSize).map((player) => player._id),
+      teamA: suggestedMatch.teamA,
+      teamB: suggestedMatch.teamB,
       status: "playing",
       scoreA: null,
       scoreB: null,
@@ -418,6 +509,73 @@ export const startNextMatch = mutation({
       startedAt: Date.now(),
       completedAt: null,
     });
+  },
+});
+
+export const editMatchLineup = mutation({
+  args: {
+    matchId: v.id("matches"),
+    ownerKey: v.string(),
+    teamA: v.array(v.id("players")),
+    teamB: v.array(v.id("players")),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const match = await ctx.db.get("matches", args.matchId);
+    if (!match || match.status !== "playing") throw new Error("This match is no longer active.");
+    const session = await ctx.db.get("sessions", match.sessionId);
+    if (!session || session.ownerKey !== args.ownerKey) throw new Error("Only the host can edit lineups.");
+    if (session.status !== "active") throw new Error("This session has ended.");
+
+    const teamSize = session.format === "doubles" ? 2 : 1;
+    if (args.teamA.length !== teamSize || args.teamB.length !== teamSize) {
+      throw new Error(`Choose exactly ${teamSize} player${teamSize === 1 ? "" : "s"} for each team.`);
+    }
+    const selectedIds = [...args.teamA, ...args.teamB];
+    if (new Set(selectedIds).size !== selectedIds.length) {
+      throw new Error("Each lineup slot needs a different player.");
+    }
+
+    const players = await ctx.db
+      .query("players")
+      .withIndex("by_sessionId", (q) => q.eq("sessionId", match.sessionId))
+      .take(100);
+    const playersById = new Map(players.map((player) => [player._id, player]));
+    const activeMatches = await ctx.db
+      .query("matches")
+      .withIndex("by_sessionId_and_status", (q) =>
+        q.eq("sessionId", match.sessionId).eq("status", "playing"),
+      )
+      .take(session.courtCount);
+    const currentParticipantIds = new Set([...match.teamA, ...match.teamB]);
+    const otherCourtPlayerIds = new Set(activeMatches
+      .filter((activeMatch) => activeMatch._id !== match._id)
+      .flatMap((activeMatch) => [...activeMatch.teamA, ...activeMatch.teamB]));
+
+    for (const playerId of selectedIds) {
+      const player = playersById.get(playerId);
+      if (!player || player.removedAt !== undefined) throw new Error("Every selected player must belong to this session.");
+      if (otherCourtPlayerIds.has(playerId)) throw new Error(`${player.name} is already playing on another court.`);
+      if (!currentParticipantIds.has(playerId) && !player.queued) throw new Error(`${player.name} is not available in the queue.`);
+      if (!isBelowGameLimit(player, session.gameLimit)) {
+        throw new Error(`${player.name} has reached the session game limit.`);
+      }
+    }
+
+    const nextPosition = Math.max(-1, ...players.map((player) => player.queuePosition)) + 1;
+    const replacedPlayers = [...currentParticipantIds]
+      .filter((playerId) => !selectedIds.includes(playerId))
+      .map((playerId) => playersById.get(playerId))
+      .filter((player): player is NonNullable<typeof player> => Boolean(player))
+      .sort((left, right) => left.queuePosition - right.queuePosition);
+    for (const [index, player] of replacedPlayers.entries()) {
+      await ctx.db.patch(player._id, { queued: true, queuePosition: nextPosition + index });
+    }
+    for (const playerId of selectedIds) {
+      if (!currentParticipantIds.has(playerId)) await ctx.db.patch(playerId, { queued: false });
+    }
+    await ctx.db.patch(match._id, { teamA: args.teamA, teamB: args.teamB });
+    return null;
   },
 });
 
@@ -465,7 +623,11 @@ export const completeMatch = mutation({
       .take(100);
     const nextPosition = Math.max(-1, ...players.map((player) => player.queuePosition)) + 1;
     const winningIds = args.winner === "A" ? match.teamA : match.teamB;
-    const participantIds = [...match.teamA, ...match.teamB];
+    const participantIds = [...match.teamA, ...match.teamB].sort((leftId, rightId) => {
+      const left = players.find((player) => player._id === leftId);
+      const right = players.find((player) => player._id === rightId);
+      return (left?.queuePosition ?? 0) - (right?.queuePosition ?? 0) || leftId.localeCompare(rightId);
+    });
     for (const [index, playerId] of participantIds.entries()) {
       const player = players.find((candidate) => candidate._id === playerId);
       if (!player) continue;
@@ -475,7 +637,7 @@ export const completeMatch = mutation({
         wins: player.wins + (won ? 1 : 0),
         losses: player.losses + (won ? 0 : 1),
         gamesPlayed,
-        queued: session.gameLimit === null || gamesPlayed < session.gameLimit,
+        queued: isBelowGameLimit({ gamesPlayed, gameLimitOverride: player.gameLimitOverride }, session.gameLimit),
         queuePosition: nextPosition + index,
       });
     }

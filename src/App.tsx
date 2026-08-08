@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 're
 import { useMutation, useQuery } from 'convex/react'
 import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
+import { EditLineupModal } from './components/court/EditLineupModal'
 import { LiveCourtCard } from './components/court/LiveCourtCard'
 import { CenterMorphModal } from './components/motion/CenterMorphModal'
 import { PlayerQueueMenu } from './components/queue/PlayerQueueMenu'
@@ -249,7 +250,7 @@ function OptionCard({ selected, onClick, icon, title, text }: { selected: boolea
 function CreateSessionPage({ navigate, onProfile, guestKey }: { navigate: (path: string) => void; onProfile: () => void; guestKey: string }) {
   const createSession = useMutation(api.queue.createSession)
   const recentPlayers = useQuery(api.queue.getRecentPlayers, { ownerKey: guestKey })
-  const [name, setName] = useState('Thursday Night Rally')
+  const [name, setName] = useState('')
   const [format, setFormat] = useState<'singles' | 'doubles'>('doubles')
   const [courtCount, setCourtCount] = useState(2)
   const [pointsToWin, setPointsToWin] = useState(11)
@@ -369,7 +370,9 @@ function SessionPage({ sessionId, navigate, onProfile, guestKey }: { sessionId: 
   const data = useQuery(api.queue.getSession, { sessionId: sessionId as Id<'sessions'> })
   const startNext = useMutation(api.queue.startNextMatch)
   const complete = useMutation(api.queue.completeMatch)
+  const editMatchLineup = useMutation(api.queue.editMatchLineup)
   const addPlayerMutation = useMutation(api.queue.addPlayer)
+  const setPlayerAvailabilityMutation = useMutation(api.queue.setPlayerAvailability)
   const updatePlayerTierMutation = useMutation(api.queue.updatePlayerTier)
   const removePlayerMutation = useMutation(api.queue.removePlayer)
   const addCourtMutation = useMutation(api.queue.addCourt)
@@ -379,7 +382,9 @@ function SessionPage({ sessionId, navigate, onProfile, guestKey }: { sessionId: 
   const [addingCourt, setAddingCourt] = useState(false)
   const [removingCourt, setRemovingCourt] = useState<number | null>(null)
   const [finishingId, setFinishingId] = useState<Id<'matches'> | null>(null)
+  const [editingId, setEditingId] = useState<Id<'matches'> | null>(null)
   const [saving, setSaving] = useState(false)
+  const [savingLineup, setSavingLineup] = useState(false)
   const [notice, setNotice] = useState('')
   const [newPlayer, setNewPlayer] = useState('')
   const [newTier, setNewTier] = useState<Tier>('Beginner')
@@ -389,13 +394,46 @@ function SessionPage({ sessionId, navigate, onProfile, guestKey }: { sessionId: 
   const [selectedPlayerId, setSelectedPlayerId] = useState<Id<'players'> | null>(null)
 
   const activeMatches = useMemo(() => data?.matches.filter((match) => match.status === 'playing') ?? [], [data?.matches])
-  const queuedPlayers = data?.players.filter((player) => player.queued) ?? []
-  const completedMatches = data?.matches.filter((match) => match.status === 'completed') ?? []
   const activePlayerIds = useMemo(() => new Set(activeMatches.flatMap((match) => [...match.teamA, ...match.teamB])), [activeMatches])
+  const queuedPlayers = useMemo(() => data?.players
+    .filter((player) => player.queued)
+    .sort((left, right) => left.gamesPlayed - right.gamesPlayed || left.queuePosition - right.queuePosition) ?? [], [data?.players])
+  const sittingOutPlayers = useMemo(() => data?.players
+    .filter((player) => !player.queued && !activePlayerIds.has(player._id))
+    .sort((left, right) => left.gamesPlayed - right.gamesPlayed || left.queuePosition - right.queuePosition) ?? [], [activePlayerIds, data?.players])
+  const completedMatches = data?.matches.filter((match) => match.status === 'completed') ?? []
+  const upNextPlayerIds = useMemo(() => new Set(data?.rotation.suggestedMatch
+    ? [...data.rotation.suggestedMatch.teamA, ...data.rotation.suggestedMatch.teamB]
+    : []), [data?.rotation.suggestedMatch])
   const currentMatch = activeMatches.find((match) => match._id === finishingId)
+  const editingMatch = activeMatches.find((match) => match._id === editingId)
+  const editableLineupPlayers = useMemo(() => {
+    if (!data || !editingMatch) return []
+    const currentPlayerIds = new Set([...editingMatch.teamA, ...editingMatch.teamB])
+    const playersOnOtherCourts = new Set(activeMatches
+      .filter((match) => match._id !== editingMatch._id)
+      .flatMap((match) => [...match.teamA, ...match.teamB]))
+    return data.players.filter((player) => currentPlayerIds.has(player._id)
+      || (player.queued
+        && !playersOnOtherCourts.has(player._id)
+        && (data.session.gameLimit === null || player.gamesPlayed < data.session.gameLimit || player.gameLimitOverride === true)))
+  }, [activeMatches, data, editingMatch])
   const selectedPlayer = data?.players.find((player) => player._id === selectedPlayerId)
   const start = async (courtNumber: number) => { setNotice(''); setBusyCourt(courtNumber); try { await startNext({ sessionId: sessionId as Id<'sessions'>, ownerKey: guestKey, courtNumber }) } catch (error) { setNotice(error instanceof Error ? error.message.replace(/^.*Uncaught Error:\s*/, '') : 'Could not start a match.') } finally { setBusyCourt(null) } }
   const finish = async (winner: 'A' | 'B', scoreA: number | null, scoreB: number | null) => { if (!finishingId) return; setSaving(true); try { await complete({ matchId: finishingId, ownerKey: guestKey, winner, scoreA, scoreB }); setFinishingId(null) } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not save the result.') } finally { setSaving(false) } }
+  const saveLineup = async (teamA: Id<'players'>[], teamB: Id<'players'>[]) => {
+    if (!editingId) return
+    setNotice('')
+    setSavingLineup(true)
+    try {
+      await editMatchLineup({ matchId: editingId, ownerKey: guestKey, teamA, teamB })
+      setEditingId(null)
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message.replace(/^.*Uncaught Error:\s*/, '') : 'Could not update the lineup.')
+    } finally {
+      setSavingLineup(false)
+    }
+  }
   const add = async (event: FormEvent) => { event.preventDefault(); if (!newPlayer.trim()) return; try { await addPlayerMutation({ sessionId: sessionId as Id<'sessions'>, ownerKey: guestKey, name: newPlayer, tier: newTier }); setNewPlayer('') } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not add player.') } }
   const changePlayerTier = async (playerId: Id<'players'>, tier: Tier) => {
     setNotice('')
@@ -405,6 +443,19 @@ function SessionPage({ sessionId, navigate, onProfile, guestKey }: { sessionId: 
       return true
     } catch (error) {
       setNotice(error instanceof Error ? error.message.replace(/^.*Uncaught Error:\s*/, '') : 'Could not update the player tier.')
+      return false
+    } finally {
+      setBusyPlayer(null)
+    }
+  }
+  const changePlayerAvailability = async (playerId: Id<'players'>, available: boolean) => {
+    setNotice('')
+    setBusyPlayer(playerId)
+    try {
+      await setPlayerAvailabilityMutation({ playerId, ownerKey: guestKey, available })
+      return true
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message.replace(/^.*Uncaught Error:\s*/, '') : 'Could not update player availability.')
       return false
     } finally {
       setBusyPlayer(null)
@@ -481,12 +532,13 @@ function SessionPage({ sessionId, navigate, onProfile, guestKey }: { sessionId: 
         <SessionWrapped session={data.session} players={data.players} completedMatches={completedMatches.length} onPlayerClick={setSelectedPlayerId} />
         <SessionLeaderboard players={data.players} final onPlayerClick={setSelectedPlayerId} />
       </div> : <div className="session-layout">
-        <section className="courts-column"><div className="column-head"><div><h2>Courts</h2><p>Assign, start, and record each match.</p></div><div className="court-head-actions"><span>{activeMatches.length} of {data.session.courtCount} active</span><button type="button" className="add-court-button" onClick={addCourt} disabled={addingCourt || data.session.courtCount >= 12}><Icon name="plus" size={17} /> {addingCourt ? 'Adding…' : 'Add court'}</button></div></div><div className="courts-grid">{Array.from({ length: data.session.courtCount }, (_, index) => { const courtNumber = index + 1; const match = activeMatches.find((item) => item.courtNumber === courtNumber); return <LiveCourtCard key={courtNumber} courtNumber={courtNumber} match={match} players={data.players} onStart={() => start(courtNumber)} onFinish={() => match && setFinishingId(match._id)} onRemove={() => removeCourt(courtNumber)} busy={busyCourt === courtNumber} removing={removingCourt === courtNumber} canRemove={data.session.courtCount > 1 && !match} /> })}</div></section>
-        <aside className="queue-column"><div className="queue-header"><div><p className="eyebrow">Rotation</p><h2>Player queue</h2></div><span>{queuedPlayers.length}</span></div><div className="queue-list">{queuedPlayers.length ? queuedPlayers.map((player, index) => <div className="queue-player" key={player._id}><strong className="queue-position">{index + 1}</strong><span className={`player-seed ${playerColors[index % playerColors.length]}`}>{player.initials}</span><button type="button" className="queue-player-name queue-player-profile-button" onClick={() => setSelectedPlayerId(player._id)} aria-label={`View ${player.name}'s session profile`}><strong>{player.name}</strong><small>{player.tier} · {player.wins}W {player.losses}L</small></button>{index < (data.session.format === 'doubles' ? 4 : 2) && <span className="up-next-tag">UP NEXT</span>}<PlayerQueueMenu playerName={player.name} tier={player.tier} busy={busyPlayer === player._id} onTierChange={(tier) => changePlayerTier(player._id, tier)} onDelete={() => deletePlayer(player._id)} /></div>) : <div className="empty-queue"><Icon name="clock" /><p>Everyone is on court or has reached their limit.</p></div>}</div><form className="quick-add" onSubmit={add}><h3><Icon name="plus" size={17} /> Add a player</h3><div><input value={newPlayer} onChange={(e) => setNewPlayer(e.target.value)} placeholder="Player name" aria-label="New player name" /><select value={newTier} onChange={(e) => setNewTier(e.target.value as Tier)} aria-label="New player tier">{tiers.map((tier) => <option key={tier}>{tier}</option>)}</select><button aria-label="Add player"><Icon name="arrow" size={17} /></button></div></form><div className="bench"><h3>Playing now</h3>{data.players.filter((player) => activePlayerIds.has(player._id)).map((player) => <button type="button" key={player._id} onClick={() => setSelectedPlayerId(player._id)} aria-label={`View ${player.name}'s session profile`}><i className={`player-seed ${playerColors[data.players.indexOf(player) % playerColors.length]}`}>{player.initials}</i>{player.name}</button>)}</div></aside>
+        <section className="courts-column"><div className="column-head"><div><h2>Courts</h2><p>Assign, start, and record each match.</p></div><div className="court-head-actions"><span>{activeMatches.length} of {data.session.courtCount} active</span><button type="button" className="add-court-button" onClick={addCourt} disabled={addingCourt || data.session.courtCount >= 12}><Icon name="plus" size={17} /> {addingCourt ? 'Adding…' : 'Add court'}</button></div></div><div className="courts-grid">{Array.from({ length: data.session.courtCount }, (_, index) => { const courtNumber = index + 1; const match = activeMatches.find((item) => item.courtNumber === courtNumber); return <LiveCourtCard key={courtNumber} courtNumber={courtNumber} match={match} players={data.players} onStart={() => start(courtNumber)} onEdit={() => match && setEditingId(match._id)} onFinish={() => match && setFinishingId(match._id)} onRemove={() => removeCourt(courtNumber)} busy={busyCourt === courtNumber} removing={removingCourt === courtNumber} canRemove={data.session.courtCount > 1 && !match} /> })}</div></section>
+        <aside className="queue-column"><div className="queue-header"><div><p className="eyebrow">Rotation{data.rotation.round ? ` · Round ${data.rotation.round}` : ''}</p><h2>Player queue</h2></div><span>{queuedPlayers.length}</span></div><div className="queue-list">{queuedPlayers.length ? queuedPlayers.map((player, index) => <div className="queue-player" key={player._id}><strong className="queue-position">{index + 1}</strong><span className={`player-seed ${playerColors[index % playerColors.length]}`}>{player.initials}</span><button type="button" className="queue-player-name queue-player-profile-button" onClick={() => setSelectedPlayerId(player._id)} aria-label={`View ${player.name}'s session profile`}><strong>{player.name}</strong><small>{player.tier} · {player.gamesPlayed}G · {player.wins}W {player.losses}L</small></button>{upNextPlayerIds.has(player._id) && <span className="up-next-tag">UP NEXT</span>}<PlayerQueueMenu playerName={player.name} tier={player.tier} availability="queued" busy={busyPlayer === player._id} onAvailabilityChange={(available) => changePlayerAvailability(player._id, available)} onTierChange={(tier) => changePlayerTier(player._id, tier)} onDelete={() => deletePlayer(player._id)} /></div>) : <div className="empty-queue"><Icon name="clock" /><p>Everyone is on court or sitting out.</p></div>}</div><form className="quick-add" onSubmit={add}><h3><Icon name="plus" size={17} /> Add a player</h3><div><input value={newPlayer} onChange={(e) => setNewPlayer(e.target.value)} placeholder="Player name" aria-label="New player name" /><select value={newTier} onChange={(e) => setNewTier(e.target.value as Tier)} aria-label="New player tier">{tiers.map((tier) => <option key={tier}>{tier}</option>)}</select><button aria-label="Add player"><Icon name="arrow" size={17} /></button></div></form><div className="bench"><h3>Playing now</h3>{data.players.filter((player) => activePlayerIds.has(player._id)).map((player) => <button type="button" key={player._id} onClick={() => setSelectedPlayerId(player._id)} aria-label={`View ${player.name}'s session profile`}><i className={`player-seed ${playerColors[data.players.indexOf(player) % playerColors.length]}`}>{player.initials}</i>{player.name}</button>)}</div>{sittingOutPlayers.length > 0 && <div className="sitting-out"><div className="sitting-out-head"><h3>Sitting out</h3><span>{sittingOutPlayers.length}</span></div><div className="sitting-out-list">{sittingOutPlayers.map((player, index) => <div className="queue-player sitting-out-player" key={player._id}><span className="sitting-out-mark" aria-hidden="true"><i /><i /></span><span className={`player-seed ${playerColors[(queuedPlayers.length + index) % playerColors.length]}`}>{player.initials}</span><button type="button" className="queue-player-name queue-player-profile-button" onClick={() => setSelectedPlayerId(player._id)} aria-label={`View ${player.name}'s session profile`}><strong>{player.name}</strong><small>{player.tier} · {player.gamesPlayed}G · {player.wins}W {player.losses}L</small></button><span className="sitting-out-tag">{data.session.gameLimit !== null && player.gamesPlayed >= data.session.gameLimit && player.gameLimitOverride !== true ? 'LIMIT' : 'OUT'}</span><PlayerQueueMenu playerName={player.name} tier={player.tier} availability="sitting-out" busy={busyPlayer === player._id} onAvailabilityChange={(available) => changePlayerAvailability(player._id, available)} onTierChange={(tier) => changePlayerTier(player._id, tier)} onDelete={() => deletePlayer(player._id)} /></div>)}</div></div>}</aside>
         <SessionLeaderboard players={data.players} onPlayerClick={setSelectedPlayerId} />
       </div>}
     </main>
 
+    <CenterMorphModal open={Boolean(editingMatch)} onOpenChange={(open) => { if (!open) setEditingId(null) }} ariaLabel="Edit lineup" ariaDescribedBy="edit-lineup-description">{editingMatch && <EditLineupModal key={editingMatch._id} courtNumber={editingMatch.courtNumber} format={data.session.format} match={editingMatch} players={editableLineupPlayers} busy={savingLineup} onSubmit={saveLineup} />}</CenterMorphModal>
     <CenterMorphModal open={Boolean(currentMatch)} onOpenChange={(open) => { if (!open) setFinishingId(null) }} ariaLabel="Finish match" ariaDescribedBy="finish-match-description">{currentMatch && <FinishMatchModal match={currentMatch} players={data.players} trackScore={data.session.scoreTracking === 'score'} onSubmit={finish} busy={saving} />}</CenterMorphModal>
     <CenterMorphModal open={endConfirmOpen} onOpenChange={setEndConfirmOpen} ariaLabel="Confirm end session" ariaDescribedBy="end-session-description"><EndSessionConfirm activeMatches={activeMatches.length} busy={endingSession} onCancel={() => setEndConfirmOpen(false)} onConfirm={endSession} /></CenterMorphModal>
     <CenterMorphModal open={Boolean(selectedPlayer)} onOpenChange={(open) => { if (!open) setSelectedPlayerId(null) }} ariaLabel={selectedPlayer ? `${selectedPlayer.name} session profile` : 'Player session profile'}>{selectedPlayer && <SessionPlayerProfile player={selectedPlayer} players={data.players} matches={data.matches} onPlayerClick={setSelectedPlayerId} />}</CenterMorphModal>
