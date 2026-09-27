@@ -2996,6 +2996,60 @@ footer {
   background: #fbeae6;
   color: #b14d43;
 }
+.player-menu-edit {
+  padding: 12px;
+}
+.player-menu-edit label {
+  display: grid;
+  gap: 5px;
+  color: #6c766f;
+  font-size: 9px;
+  font-weight: 700;
+}
+.player-menu-edit > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 9px;
+}
+.player-menu-edit input {
+  width: 100%;
+  height: 34px;
+  padding: 0 9px;
+  border: 1px solid #dfe3dc;
+  border-radius: 8px;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+  outline: none;
+}
+.player-menu-edit input:focus {
+  border-color: #7d963d;
+  box-shadow: 0 0 0 2px #7d963d22;
+}
+.player-menu-edit footer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin-top: 12px;
+}
+.player-menu-edit footer button {
+  height: 34px;
+  border: 1px solid #dfe3dc;
+  border-radius: 8px;
+  background: white;
+  color: #68736b;
+  font-size: 9px;
+  font-weight: 700;
+}
+.player-menu-edit footer .save-player {
+  border-color: #617b28;
+  background: #617b28;
+  color: white;
+}
+.player-menu-edit footer button:disabled {
+  opacity: 0.55;
+}
 .tier-items > button {
   min-height: 36px;
   padding: 7px 9px;

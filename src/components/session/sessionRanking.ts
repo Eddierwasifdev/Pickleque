@@ -11,7 +11,8 @@ export type LeaderboardPlayer = {
 }
 
 export function playerWinRate(player: LeaderboardPlayer) {
-  return player.gamesPlayed === 0 ? 0 : player.wins / player.gamesPlayed
+  const recordedGames = player.wins + player.losses
+  return recordedGames === 0 ? 0 : player.wins / recordedGames
 }
 
 export function rankSessionPlayers(players: LeaderboardPlayer[]) {
@@ -22,7 +23,7 @@ export function rankSessionPlayers(players: LeaderboardPlayer[]) {
     const byWinRate = playerWinRate(b) - playerWinRate(a)
     if (byWinRate !== 0) return byWinRate
 
-    const byGamesPlayed = b.gamesPlayed - a.gamesPlayed
+    const byGamesPlayed = (b.wins + b.losses) - (a.wins + a.losses)
     if (byGamesPlayed !== 0) return byGamesPlayed
 
     const byName = a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })

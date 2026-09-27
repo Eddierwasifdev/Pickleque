@@ -41,7 +41,7 @@ export function SessionPlayerProfile({ player, players, matches, onPlayerClick }
       </div>
 
       <dl className="session-profile-stats">
-        <div><dt>Played</dt><dd>{player.gamesPlayed}</dd></div>
+        <div><dt>Played</dt><dd>{player.wins + player.losses}</dd></div>
         <div><dt>Wins</dt><dd>{player.wins}</dd></div>
         <div><dt>Losses</dt><dd>{player.losses}</dd></div>
         <div><dt>Win rate</dt><dd>{percentage}%</dd></div>

@@ -39,7 +39,7 @@ describe('selectNextMatch', () => {
     expect(match.teamA.includes('p4')).not.toBe(match.teamA.includes('p3'))
   })
 
-  it('pairs singles winners before falling back to queue order', () => {
+  it('uses strict FIFO for singles regardless of records', () => {
     const players = [
       player('winner-first', 0, { gamesPlayed: 1, wins: 1 }),
       player('loser-next', 1, { gamesPlayed: 1, losses: 1 }),
@@ -47,7 +47,7 @@ describe('selectNextMatch', () => {
     ]
     const match = selectNextMatch({ players, matches: [], format: 'singles', gameLimit: null })!
 
-    expect(participantIds(match)).toEqual(['winner-first', 'winner-later'])
+    expect(participantIds(match)).toEqual(['winner-first', 'loser-next'])
   })
 
   it('uses every least-played player and keeps an uneven doubles roster within one game', () => {
@@ -63,7 +63,7 @@ describe('selectNextMatch', () => {
     expect(Math.max(...nextCounts) - Math.min(...nextCounts)).toBe(1)
   })
 
-  it('builds doubles teams with a winner and loser on each side', () => {
+  it('keeps the FIFO doubles cohort while balancing teams', () => {
     const players = [
       player('winner-a', 0, { gamesPlayed: 1, wins: 1, tier: 'Advanced' }),
       player('winner-b', 1, { gamesPlayed: 1, wins: 1, tier: 'Advanced' }),
@@ -74,10 +74,10 @@ describe('selectNextMatch', () => {
     ]
     const match = selectNextMatch({ players, matches: [], format: 'doubles', gameLimit: null })!
 
-    for (const team of [match.teamA, match.teamB]) {
-      expect(team.some((id) => id.startsWith('winner'))).toBe(true)
-      expect(team.some((id) => id.startsWith('loser'))).toBe(true)
-    }
+    expect(new Set(participantIds(match))).toEqual(
+      new Set(['winner-a', 'winner-b', 'winner-c', 'loser-a']),
+    )
+    expect(match.teamA.includes('winner-a')).not.toBe(match.teamA.includes('winner-b'))
   })
 
   it('places the two highest tiers on opposing doubles teams', () => {
@@ -92,7 +92,7 @@ describe('selectNextMatch', () => {
     expect(match.teamA.includes('boss')).not.toBe(match.teamA.includes('advanced'))
   })
 
-  it('avoids a recent singles rematch before using queue position', () => {
+  it('does not skip a FIFO singles player to avoid a rematch', () => {
     const players = [
       player('anchor', 0, { gamesPlayed: 2, wins: 1, losses: 1 }),
       player('recent', 1, { gamesPlayed: 2, wins: 1, losses: 1 }),
@@ -105,7 +105,7 @@ describe('selectNextMatch', () => {
       gameLimit: null,
     })!
 
-    expect(participantIds(match)).toEqual(['anchor', 'fresh'])
+    expect(participantIds(match)).toEqual(['anchor', 'recent'])
   })
 
   it('excludes unavailable players and reports the next personal round', () => {

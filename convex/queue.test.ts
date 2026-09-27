@@ -60,7 +60,49 @@ describe('queue rotation mutations', () => {
     expect(after.rotation.round).toBe(1)
   })
 
-  it('returns a rested player with fresh queue age while lower games still gets fairness priority', async () => {
+  it('edits a player name and record without moving their FIFO turn', async () => {
+    const t = convexTest(schema, modules)
+    const sessionId = await createSession(t, { players: 6 })
+    const before = (await t.query(api.queue.getSession, { sessionId }))!
+    const player = before.players[0]
+    const upNextBefore = new Set([
+      ...before.rotation.suggestedMatch!.teamA,
+      ...before.rotation.suggestedMatch!.teamB,
+    ])
+
+    await expect(t.mutation(api.queue.updatePlayerRecord, {
+      playerId: player._id,
+      ownerKey: 'wrong-host',
+      name: 'Edited Player',
+      wins: 9,
+      losses: 4,
+    })).rejects.toThrow('Only the host')
+    await t.mutation(api.queue.updatePlayerRecord, {
+      playerId: player._id,
+      ownerKey,
+      name: 'Edited Player',
+      wins: 9,
+      losses: 4,
+    })
+
+    const after = (await t.query(api.queue.getSession, { sessionId }))!
+    const updated = after.players.find((candidate) => candidate._id === player._id)!
+    expect(updated).toMatchObject({
+      name: 'Edited Player',
+      initials: 'EP',
+      wins: 9,
+      losses: 4,
+      gamesPlayed: player.gamesPlayed,
+      queued: player.queued,
+      queuePosition: player.queuePosition,
+    })
+    expect(new Set([
+      ...after.rotation.suggestedMatch!.teamA,
+      ...after.rotation.suggestedMatch!.teamB,
+    ])).toEqual(upNextBefore)
+  })
+
+  it('returns a rested player at the back of the FIFO queue', async () => {
     const t = convexTest(schema, modules)
     const sessionId = await createSession(t, { players: 6 })
     const before = (await t.query(api.queue.getSession, { sessionId }))!
@@ -82,7 +124,7 @@ describe('queue rotation mutations', () => {
 
     expect(updated.queued).toBe(true)
     expect(updated.queuePosition).toBeGreaterThan(previousLastPosition)
-    expect([...after.rotation.suggestedMatch!.teamA, ...after.rotation.suggestedMatch!.teamB]).toContain(returningPlayer._id)
+    expect([...after.rotation.suggestedMatch!.teamA, ...after.rotation.suggestedMatch!.teamB]).not.toContain(returningPlayer._id)
   })
 
   it('keeps players within one game over six uneven doubles rotations', async () => {

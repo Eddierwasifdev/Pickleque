@@ -2,13 +2,16 @@ import { AnimatePresence, motion, useReducedMotion, type Variants } from 'framer
 import { useEffect, useId, useRef, useState } from 'react'
 
 type Tier = 'Novice' | 'Beginner' | 'Intermediate' | 'Advanced' | 'Final Boss'
-type MenuView = 'actions' | 'tier' | 'delete'
+type MenuView = 'actions' | 'edit' | 'tier' | 'delete'
 
 type PlayerQueueMenuProps = {
   playerName: string
   tier: Tier
+  wins: number
+  losses: number
   availability: 'queued' | 'sitting-out'
   busy: boolean
+  onEdit: (name: string, wins: number, losses: number) => Promise<boolean>
   onAvailabilityChange: (available: boolean) => Promise<boolean>
   onTierChange: (tier: Tier) => Promise<boolean>
   onDelete: () => Promise<boolean>
@@ -37,13 +40,18 @@ function BackIcon() {
   return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
 }
 
+function recordValue(value: string) {
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? Math.min(10000, Math.max(0, Math.trunc(parsed))) : 0
+}
+
 function AvailabilityIcon({ available }: { available: boolean }) {
   return available
     ? <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m8 5 11 7-11 7Z" /></svg>
     : <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg>
 }
 
-export function PlayerQueueMenu({ playerName, tier, availability, busy, onAvailabilityChange, onTierChange, onDelete }: PlayerQueueMenuProps) {
+export function PlayerQueueMenu({ playerName, tier, wins, losses, availability, busy, onEdit, onAvailabilityChange, onTierChange, onDelete }: PlayerQueueMenuProps) {
   const reduceMotion = useReducedMotion() ?? false
   const layoutId = `${useId()}-player-menu`
   const rootRef = useRef<HTMLDivElement>(null)
@@ -51,6 +59,9 @@ export function PlayerQueueMenu({ playerName, tier, availability, busy, onAvaila
   const panelRef = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
   const [view, setView] = useState<MenuView>('actions')
+  const [editName, setEditName] = useState(playerName)
+  const [editWins, setEditWins] = useState(wins)
+  const [editLosses, setEditLosses] = useState(losses)
   const transition = reduceMotion ? { duration: 0 } : morphTransition
 
   const close = (restoreFocus = false) => {
@@ -75,6 +86,17 @@ export function PlayerQueueMenu({ playerName, tier, availability, busy, onAvaila
       window.removeEventListener('pointerdown', onPointerDown)
     }
   }, [open])
+
+  const startEdit = () => {
+    setEditName(playerName)
+    setEditWins(wins)
+    setEditLosses(losses)
+    setView('edit')
+  }
+
+  const saveEdit = async () => {
+    if (await onEdit(editName, editWins, editLosses)) close(true)
+  }
 
   const chooseTier = async (nextTier: Tier) => {
     if (nextTier === tier) {
@@ -130,7 +152,7 @@ export function PlayerQueueMenu({ playerName, tier, availability, busy, onAvaila
               ) : (
                 <button type="button" onClick={() => setView('actions')}>
                   <BackIcon />
-                  <span><small>{playerName}</small><strong>{view === 'tier' ? 'Change tier' : 'Delete player'}</strong></span>
+                  <span><small>{playerName}</small><strong>{view === 'edit' ? 'Edit player' : view === 'tier' ? 'Change tier' : 'Delete player'}</strong></span>
                 </button>
               )}
             </div>
@@ -142,12 +164,23 @@ export function PlayerQueueMenu({ playerName, tier, availability, busy, onAvaila
                   <motion.button variants={reduceMotion ? undefined : itemVariants} type="button" role="menuitem" disabled={busy} onClick={changeAvailability}>
                     <span className="player-menu-item-icon"><AvailabilityIcon available={availability === 'sitting-out'} /></span><span><strong>{availability === 'queued' ? 'Sit out' : 'Ready to play'}</strong><small>{availability === 'queued' ? 'Pause rotation' : 'Return to rotation'}</small></span>
                   </motion.button>
+                  <motion.button variants={reduceMotion ? undefined : itemVariants} type="button" role="menuitem" disabled={busy} onClick={startEdit}>
+                    <span className="player-menu-item-icon">✎</span><span><strong>Edit player</strong><small>Name and win-loss record</small></span><b>›</b>
+                  </motion.button>
                   <motion.button variants={reduceMotion ? undefined : itemVariants} type="button" role="menuitem" onClick={() => setView('tier')}>
                     <span className="player-menu-item-icon">T</span><span><strong>Change tier</strong><small>Currently {tier}</small></span><b>›</b>
                   </motion.button>
                   <motion.button variants={reduceMotion ? undefined : itemVariants} type="button" role="menuitem" className="danger" onClick={() => setView('delete')}>
                     <span className="player-menu-item-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13" /></svg></span><span><strong>Delete player</strong><small>Remove from this session</small></span>
                   </motion.button>
+                </motion.div>
+              )}
+
+              {view === 'edit' && (
+                <motion.div key="edit" className="player-menu-edit" initial={reduceMotion ? undefined : { opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+                  <label>Player name<input value={editName} maxLength={80} onChange={(event) => setEditName(event.target.value)} /></label>
+                  <div><label>Wins<input type="number" min="0" max="10000" value={editWins} onChange={(event) => setEditWins(recordValue(event.target.value))} /></label><label>Losses<input type="number" min="0" max="10000" value={editLosses} onChange={(event) => setEditLosses(recordValue(event.target.value))} /></label></div>
+                  <footer><button type="button" onClick={() => setView('actions')} disabled={busy}>Cancel</button><button type="button" className="save-player" onClick={saveEdit} disabled={busy || !editName.trim()}>{busy ? 'Saving…' : 'Save'}</button></footer>
                 </motion.div>
               )}
 

@@ -19,7 +19,7 @@ export function SessionWrapped({ session, players, completedMatches, onPlayerCli
   const winRate = champion ? Math.round(playerWinRate(champion) * 100) : 0
   const championColor = champion ? playerColors[Math.max(0, players.findIndex((player) => player._id === champion._id)) % playerColors.length] : playerColors[0]
   const timesPlayed = useMemo(
-    () => players.reduce((sum, player) => sum + player.gamesPlayed, 0),
+    () => players.reduce((sum, player) => sum + player.wins + player.losses, 0),
     [players],
   )
 

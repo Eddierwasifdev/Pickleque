@@ -299,6 +299,36 @@ export const addPlayer = mutation({
   },
 });
 
+export const updatePlayerRecord = mutation({
+  args: {
+    playerId: v.id("players"),
+    ownerKey: v.string(),
+    name: v.string(),
+    wins: v.number(),
+    losses: v.number(),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const player = await ctx.db.get("players", args.playerId);
+    if (!player || player.removedAt !== undefined) throw new Error("That player is no longer in this session.");
+    const session = await ctx.db.get("sessions", player.sessionId);
+    if (!session || session.ownerKey !== args.ownerKey) throw new Error("Only the host can edit players.");
+    if (session.status !== "active") throw new Error("This session has ended.");
+    const name = args.name.trim();
+    if (!name || name.length > 80) throw new Error("Player name must be between 1 and 80 characters.");
+    if (![args.wins, args.losses].every((record) => Number.isInteger(record) && record >= 0 && record <= 10000)) {
+      throw new Error("Wins and losses must be whole numbers between 0 and 10,000.");
+    }
+    await ctx.db.patch(player._id, {
+      name,
+      initials: getInitials(name),
+      wins: args.wins,
+      losses: args.losses,
+    });
+    return null;
+  },
+});
+
 export const updatePlayerTier = mutation({
   args: {
     playerId: v.id("players"),
