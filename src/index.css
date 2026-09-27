@@ -1,7 +1,16 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@100..900&family=Inter:wght@500..800&display=swap');
+
+@font-face {
+  font-family: 'JetBrains Mono Digits';
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('https://fonts.gstatic.com/s/jetbrainsmono/v24/tDbV2o-flEEny0FZhsfKu5WU4xD7OwE.woff2') format('woff2');
+  unicode-range: U+0030-0039;
+}
 
 :root {
-  font-family: 'DM Sans', system-ui, sans-serif;
+  font-family: 'JetBrains Mono Digits', 'Geist', system-ui, sans-serif;
   color: #17251e;
   background: #f7f8f2;
   font-synthesis: none;

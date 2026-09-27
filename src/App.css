@@ -29,7 +29,7 @@
   align-items: center;
   gap: 10px;
   font:
-    800 22px/1 "Manrope",
+    800 22px/1 "JetBrains Mono Digits", "Inter",
     sans-serif;
   letter-spacing: -0.8px;
   color: var(--ink);
@@ -188,8 +188,9 @@
   place-items: center;
   font-style: normal;
   color: white;
+  font-family: "JetBrains Mono Digits", "Inter", sans-serif;
   font-size: 9px;
-  font-weight: 800;
+  font-weight: 500;
   background: #fc8448;
 }
 .avatar-stack i:nth-child(2) {
@@ -201,7 +202,7 @@
 .hero-copy h1 {
   margin: 25px 0 22px;
   font:
-    800 clamp(56px, 6vw, 82px)/0.98 "Manrope",
+    800 clamp(56px, 6vw, 82px)/0.98 "JetBrains Mono Digits", "Inter",
     sans-serif;
   letter-spacing: -5px;
   color: var(--ink);
@@ -307,7 +308,7 @@
   margin-bottom: 18px;
 }
 .preview-heading h3 {
-  font: 700 22px "Manrope";
+  font: 700 22px "JetBrains Mono Digits", "Inter";
   margin: 3px 0 0;
 }
 .preview-heading button {
@@ -331,7 +332,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font: 700 11px "Manrope";
+  font: 700 11px "JetBrains Mono Digits", "Inter";
   letter-spacing: 1.4px;
   margin-bottom: 12px;
 }
@@ -445,7 +446,9 @@
   place-items: center;
   color: #153025;
   border: 2px solid white;
+  font-family: "JetBrains Mono Digits", "Inter", sans-serif;
   font-size: 11px;
+  font-weight: 500;
   z-index: 4;
   box-shadow: 0 4px 10px #0003;
   translate: -50% -50%;
@@ -560,7 +563,8 @@
   place-items: center;
   font-size: 7px;
   font-style: normal;
-  font-weight: 800;
+  font-family: "JetBrains Mono Digits", "Inter", sans-serif;
+  font-weight: 500;
   background: #e9b870;
 }
 .mini-avatars i:nth-child(2) {
@@ -631,7 +635,7 @@
 }
 .session-history-heading h2 {
   margin: 0;
-  font: 750 34px/1.15 "Manrope", sans-serif;
+  font: 750 34px/1.15 "JetBrains Mono Digits", "Inter", sans-serif;
   letter-spacing: -1.4px;
 }
 .session-history-heading > div > p:last-child {
@@ -715,7 +719,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 750 20px/1.2 "Manrope", sans-serif;
+  font: 750 20px/1.2 "JetBrains Mono Digits", "Inter", sans-serif;
 }
 .session-history-meta {
   display: flex;
@@ -798,7 +802,7 @@
 .section-intro h2,
 .feature-band h2 {
   margin: 0;
-  font: 750 38px/1.18 "Manrope";
+  font: 750 38px/1.18 "JetBrains Mono Digits", "Inter";
   letter-spacing: -1.8px;
 }
 .steps-grid {
@@ -819,7 +823,7 @@
   position: absolute;
   right: 25px;
   top: 22px;
-  font: 700 12px "Manrope";
+  font: 700 12px "JetBrains Mono Digits", "Inter";
   color: #b5bdb7;
 }
 .step-icon {
@@ -841,7 +845,7 @@
 }
 .steps-grid h3 {
   margin: 0 0 10px;
-  font: 700 18px "Manrope";
+  font: 700 18px "JetBrains Mono Digits", "Inter";
 }
 .steps-grid p {
   margin: 0;
@@ -964,7 +968,7 @@ footer {
   background: #67d1aa;
   border: 4px solid white;
   box-shadow: 0 8px 24px #173e2b20;
-  font: 700 28px "Manrope";
+  font: 500 28px "JetBrains Mono Digits", "Inter", sans-serif;
   margin-bottom: 24px;
   position: relative;
 }
@@ -979,7 +983,7 @@ footer {
   border: 3px solid white;
 }
 .profile-panel h2 {
-  font: 750 30px "Manrope";
+  font: 750 30px "JetBrains Mono Digits", "Inter";
   margin: 0 0 8px;
 }
 .muted {
@@ -1006,7 +1010,7 @@ footer {
   display: block;
 }
 .profile-record strong {
-  font: 750 26px "Manrope";
+  font: 750 26px "JetBrains Mono Digits", "Inter";
 }
 .profile-record span {
   font-size: 10px;
@@ -1029,7 +1033,7 @@ footer {
   margin: -10px 0 28px;
 }
 .recent-matches h3 {
-  font: 700 12px "Manrope";
+  font: 700 12px "JetBrains Mono Digits", "Inter";
   text-transform: uppercase;
   letter-spacing: 0.8px;
   margin: 0 0 10px;
@@ -1058,7 +1062,7 @@ footer {
   margin-top: 2px;
 }
 .recent-matches b {
-  font: 700 12px "Manrope";
+  font: 700 12px "JetBrains Mono Digits", "Inter";
 }
 .match-win,
 .match-loss {
@@ -1106,7 +1110,7 @@ footer {
 }
 .setup-title h1 {
   margin: 4px 0 8px;
-  font: 750 44px "Manrope";
+  font: 750 44px "JetBrains Mono Digits", "Inter";
   letter-spacing: -2px;
 }
 .setup-title > div > p:last-child {
@@ -1161,7 +1165,7 @@ footer {
   font-size: 12px;
 }
 .form-section-title h2 {
-  font: 700 20px "Manrope";
+  font: 700 20px "JetBrains Mono Digits", "Inter";
   margin: 0 0 4px;
 }
 .form-section-title p {
@@ -1280,7 +1284,7 @@ footer {
   display: block;
 }
 .option-card strong {
-  font: 700 15px "Manrope";
+  font: 700 15px "JetBrains Mono Digits", "Inter";
 }
 .option-card small {
   font-size: 11px;
@@ -1368,8 +1372,9 @@ footer {
   display: grid;
   place-items: center;
   font-style: normal;
+  font-family: "JetBrains Mono Digits", "Inter", sans-serif;
   font-size: 9px;
-  font-weight: 800;
+  font-weight: 500;
   color: #1d3326;
   flex: 0 0 auto;
 }
@@ -1416,8 +1421,9 @@ footer {
   display: grid;
   place-items: center;
   font-style: normal;
+  font-family: "JetBrains Mono Digits", "Inter", sans-serif;
   font-size: 7px;
-  font-weight: 800;
+  font-weight: 500;
   color: #1d3326;
 }
 .recent-player-avatars i:last-child:not([class]) {
@@ -1517,7 +1523,7 @@ footer {
   align-items: center;
   justify-content: center;
   gap: 9px;
-  font: 800 15px "Manrope";
+  font: 800 15px "JetBrains Mono Digits", "Inter";
   text-transform: uppercase;
 }
 .player-add-button:hover {
@@ -1672,7 +1678,7 @@ footer {
   margin-top: 18px;
 }
 .session-title-line h1 {
-  font: 750 34px "Manrope";
+  font: 750 34px "JetBrains Mono Digits", "Inter";
   letter-spacing: -1.4px;
   margin: 0;
 }
@@ -1701,7 +1707,7 @@ footer {
   display: block;
 }
 .session-summary strong {
-  font: 750 20px "Manrope";
+  font: 750 20px "JetBrains Mono Digits", "Inter";
 }
 .session-summary span {
   color: var(--muted);
@@ -1741,7 +1747,7 @@ footer {
 }
 .column-head h2,
 .queue-header h2 {
-  font: 700 21px "Manrope";
+  font: 700 21px "JetBrains Mono Digits", "Inter";
   margin: 0;
 }
 .column-head .eyebrow,
@@ -1814,7 +1820,7 @@ footer {
   justify-content: flex-end;
 }
 .court-number {
-  font: 700 11px "Manrope";
+  font: 700 11px "JetBrains Mono Digits", "Inter";
   letter-spacing: 1.2px;
 }
 .finish-link {
@@ -1966,7 +1972,7 @@ footer {
   border-radius: 50%;
 }
 .empty-court h3 {
-  font: 700 14px "Manrope";
+  font: 700 14px "JetBrains Mono Digits", "Inter";
   margin: 0 0 5px;
 }
 .empty-court p {
@@ -2058,7 +2064,7 @@ footer {
 }
 .quick-add h3,
 .bench h3 {
-  font: 700 11px "Manrope";
+  font: 700 11px "JetBrains Mono Digits", "Inter";
   margin: 0 0 10px;
   display: flex;
   align-items: center;
@@ -2112,7 +2118,7 @@ footer {
 }
 .sitting-out-head h3 {
   margin: 0;
-  font: 700 11px "Manrope";
+  font: 700 11px "JetBrains Mono Digits", "Inter";
 }
 .sitting-out-head > span {
   min-width: 23px;
@@ -2242,7 +2248,7 @@ footer {
 }
 .edit-lineup-modal h2 {
   margin: 0 0 7px;
-  font: 750 28px "Manrope";
+  font: 750 28px "JetBrains Mono Digits", "Inter";
 }
 .lineup-summary {
   margin: 0 0 22px;
@@ -2280,7 +2286,7 @@ footer {
   font-weight: 800;
 }
 .lineup-team-heading strong {
-  font: 700 12px "Manrope";
+  font: 700 12px "JetBrains Mono Digits", "Inter";
 }
 .lineup-team label,
 .lineup-team label > span {
@@ -2304,7 +2310,7 @@ footer {
   border-radius: 6px;
   background: #fbfcf9;
   color: var(--ink);
-  font: 650 11px "DM Sans";
+  font: 650 11px "JetBrains Mono Digits", "Geist";
 }
 .lineup-versus {
   color: #929b94;
@@ -2314,7 +2320,7 @@ footer {
   text-align: center;
 }
 .finish-modal h2 {
-  font: 750 28px "Manrope";
+  font: 750 28px "JetBrains Mono Digits", "Inter";
   margin: 0 0 7px;
 }
 .finish-description {
@@ -2668,7 +2674,7 @@ footer {
 }
 .leaderboard-heading h2 {
   margin: 0;
-  font: 700 21px "Manrope";
+  font: 700 21px "JetBrains Mono Digits", "Inter";
 }
 .leaderboard-heading > div > p:last-child {
   margin: 4px 0 0;
@@ -2716,7 +2722,7 @@ footer {
   object-fit: contain;
 }
 .leaderboard-rank strong {
-  font: 750 15px "Manrope";
+  font: 750 15px "JetBrains Mono Digits", "Inter";
 }
 .leaderboard-player {
   display: flex;
@@ -2759,7 +2765,7 @@ footer {
 }
 .leaderboard-stats dd {
   margin: 4px 0 0;
-  font: 750 14px "Manrope";
+  font: 750 14px "JetBrains Mono Digits", "Inter";
 }
 .leaderboard-rank-1 .leaderboard-stats dd {
   color: #846a12;
@@ -3197,7 +3203,7 @@ footer {
 }
 .end-session-modal h2 {
   margin: 0 0 9px;
-  font: 750 27px "Manrope";
+  font: 750 27px "JetBrains Mono Digits", "Inter";
 }
 .end-session-modal > p:last-of-type {
   margin: 0;
@@ -3265,7 +3271,7 @@ footer {
 }
 .wrapped-intro h2 {
   margin: 0;
-  font: 780 clamp(34px, 5vw, 54px)/1 "Manrope";
+  font: 780 clamp(34px, 5vw, 54px)/1 "JetBrains Mono Digits", "Inter";
   letter-spacing: -2.5px;
 }
 .wrapped-intro > p:last-child {
@@ -3329,7 +3335,7 @@ footer {
   color: #1b3427;
   display: grid;
   place-items: center;
-  font: 800 25px "Manrope";
+  font: 500 25px "JetBrains Mono Digits", "Inter", sans-serif;
   box-shadow: inset -14px -8px #89ab2529;
 }
 .champion-player > span:last-child small,
@@ -3346,7 +3352,7 @@ footer {
 }
 .champion-player strong {
   margin-top: 4px;
-  font: 750 27px "Manrope";
+  font: 750 27px "JetBrains Mono Digits", "Inter";
 }
 .champion-player em {
   margin-top: 3px;
@@ -3377,7 +3383,7 @@ footer {
 .champion-stats dd {
   margin: 6px 0 0;
   color: var(--lime);
-  font: 750 25px "Manrope";
+  font: 750 25px "JetBrains Mono Digits", "Inter";
 }
 .wrapped-stats {
   position: relative;
@@ -3386,7 +3392,7 @@ footer {
 }
 .wrapped-stats-title {
   margin: 0 0 10px;
-  font: 700 11px "Manrope";
+  font: 700 11px "JetBrains Mono Digits", "Inter";
   letter-spacing: 0.9px;
   text-transform: uppercase;
   color: #94a79b;
@@ -3415,7 +3421,7 @@ footer {
   margin: 0;
 }
 .wrapped-stats-grid dd {
-  font: 750 20px "Manrope";
+  font: 750 20px "JetBrains Mono Digits", "Inter";
 }
 .wrapped-stats-grid dt {
   margin-top: 4px;
@@ -3444,7 +3450,7 @@ footer {
   color: #243a2c;
   display: grid;
   place-items: center;
-  font: 800 20px "Manrope";
+  font: 500 20px "JetBrains Mono Digits", "Inter", sans-serif;
   flex: 0 0 auto;
 }
 .session-profile-head .eyebrow {
@@ -3452,7 +3458,7 @@ footer {
 }
 .session-profile-head h2 {
   margin: 0;
-  font: 750 25px "Manrope";
+  font: 750 25px "JetBrains Mono Digits", "Inter";
 }
 .session-profile-head > div > span {
   display: block;
@@ -3482,11 +3488,11 @@ footer {
 }
 .session-profile-stats dd {
   margin: 5px 0 0;
-  font: 750 18px "Manrope";
+  font: 750 18px "JetBrains Mono Digits", "Inter";
 }
 .session-match-history > div:first-child h3 {
   margin: 0;
-  font: 700 16px "Manrope";
+  font: 700 16px "JetBrains Mono Digits", "Inter";
 }
 .session-match-history > div:first-child .eyebrow {
   margin-bottom: 3px;
@@ -3514,7 +3520,7 @@ footer {
   border-radius: 8px;
   display: grid;
   place-items: center;
-  font: 800 10px "Manrope";
+  font: 800 10px "JetBrains Mono Digits", "Inter";
 }
 .history-result.win {
   background: #e7f4c5;
@@ -3556,7 +3562,7 @@ footer {
   text-align: right;
 }
 .history-score strong {
-  font: 750 12px "Manrope";
+  font: 750 12px "JetBrains Mono Digits", "Inter";
 }
 .history-score small {
   margin-top: 3px;
@@ -3738,7 +3744,7 @@ footer {
   height: 72px;
   border-radius: 50%;
   color: #1d3326;
-  font: 800 25px "Manrope";
+  font: 500 25px "JetBrains Mono Digits", "Inter", sans-serif;
   box-shadow:
     inset -14px -8px #ffffff20,
     0 7px 18px #26372b16;
